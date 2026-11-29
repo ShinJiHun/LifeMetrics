@@ -164,3 +164,31 @@ export async function archiveRideGoal(userId = 1): Promise<void> {
     const res = await fetch(`/api/ride/goal?userId=${userId}`, { method: "DELETE" });
     if (!res.ok) throw new Error("목표를 내리지 못했습니다.");
 }
+
+export interface AiRecommendation {
+    focus: Focus;
+    weeks: number;
+    weeklyHours: number;
+    targetFtp: number;
+    targetWeight: number;
+    targetWkg: number;
+    targetCadence: number;
+    summary: string;
+    reasons: string[];
+    cautions: string[];
+    keySessions: { title: string; detail: string }[];
+}
+
+/** AI 추천 목표치. 호출 비용이 있어 버튼으로만 부른다. null 인 조건은 AI 가 정한다. */
+export async function fetchAiRecommendation(
+    req: { focus: Focus | null; weeks: number | null; weeklyHours: number | null; request: string | null },
+    userId = 1,
+): Promise<AiRecommendation> {
+    const res = await fetch(`/api/ride/goal/ai?userId=${userId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(req),
+    });
+    if (!res.ok) throw new Error(await errorMessage(res, "AI 추천을 받지 못했습니다."));
+    return res.json();
+}

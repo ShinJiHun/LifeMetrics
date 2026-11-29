@@ -14,6 +14,7 @@ import java.util.Map;
 public class RideGoalController {
 
     private final RideGoalService service;
+    private final RideGoalAiService aiService;
 
     /** 현재 상태 + 제안 + 저장된 목표 + 강도표 + 주간 구성 + 진행 상황 */
     @GetMapping
@@ -28,6 +29,22 @@ public class RideGoalController {
                                                  @RequestParam(defaultValue = "12") int weeks,
                                                  @RequestParam(defaultValue = "6") double weeklyHours) {
         return service.suggestion(userId, focus, weeks, weeklyHours);
+    }
+
+    /**
+     * AI 추천 목표치. 호출 비용이 있어 버튼으로만 부른다. 저장은 하지 않는다(폼에 채우기만).
+     * Body: { "focus": "FTP"|null, "weeks": 12|null, "weeklyHours": 6|null, "request": "3월 300km 브레베" }
+     * null 이면 AI 가 정한다.
+     */
+    @PostMapping("/ai")
+    public ResponseEntity<?> ai(@RequestParam(defaultValue = "1") long userId,
+                                @RequestBody(required = false) RideGoalAiService.Request req) {
+        RideGoalAiService.Recommendation r = aiService.recommend(userId,
+                req == null ? new RideGoalAiService.Request(null, null, null, null) : req);
+        if (r == null) {
+            return ResponseEntity.status(503).body(Map.of("message", "AI 추천을 만들지 못했습니다. 잠시 후 다시 시도해 주세요."));
+        }
+        return ResponseEntity.ok(r);
     }
 
     @PostMapping

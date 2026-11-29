@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-    archiveRideGoal, fetchRideGoal, fetchRideSuggestion, saveRideGoal,
-    type Focus, type RideGoalView, type RideSuggestion,
+    archiveRideGoal, fetchAiRecommendation, fetchRideGoal, fetchRideSuggestion, saveRideGoal,
+    type AiRecommendation, type Focus, type RideGoalView, type RideSuggestion,
 } from "@/api/rideGoal";
 
 import "@/styles/global.css";
@@ -45,6 +45,15 @@ export default function RideGoalPage() {
     const [msg, setMsg] = useState<string | null>(null);
     const [editing, setEditing] = useState(false);
 
+    // AI 추천
+    const [aiRequest, setAiRequest] = useState("");
+    const [aiLetChoose, setAiLetChoose] = useState(true);
+    const [aiLoading, setAiLoading] = useState(false);
+    const [aiError, setAiError] = useState<string | null>(null);
+    const [ai, setAi] = useState<AiRecommendation | null>(null);
+    /** AI 값을 채운 조건(초점|기간|시간). 이 조건 그대로면 규칙 제안이 입력값을 덮어쓰지 않는다. */
+    const aiParams = useRef<string | null>(null);
+
     const load = () => fetchRideGoal().then((v) => {
         setData(v);
         setFocus(v.suggestion.focus);
@@ -60,6 +69,8 @@ export default function RideGoalPage() {
         const t = setTimeout(() => {
             fetchRideSuggestion(focus, weeks, hours).then((s) => {
                 setSug(s);
+                if (aiParams.current === `${focus}|${weeks}|${hours}`) return;
+                aiParams.current = null;
                 setTargetFtp(String(s.targetFtp));
                 setTargetWeight(String(s.targetWeight));
                 setTargetCadence(String(s.targetCadence));
@@ -106,6 +117,34 @@ export default function RideGoalPage() {
             setSaving(false);
         }
     };
+
+    const onAi = async () => {
+        setAiLoading(true);
+        setAiError(null);
+        try {
+            const r = await fetchAiRecommendation({
+                focus: aiLetChoose ? null : focus,
+                weeks: aiLetChoose ? null : weeks,
+                weeklyHours: aiLetChoose ? null : hours,
+                request: aiRequest.trim() || null,
+            });
+            setAi(r);
+            aiParams.current = `${r.focus}|${r.weeks}|${r.weeklyHours}`;
+            setFocus(r.focus);
+            setWeeks(r.weeks);
+            setHours(r.weeklyHours);
+            setTargetFtp(String(r.targetFtp));
+            setTargetWeight(String(r.targetWeight));
+            setTargetCadence(String(r.targetCadence));
+            if (!notes && aiRequest.trim()) setNotes(aiRequest.trim());
+        } catch (e) {
+            setAiError((e as Error).message);
+        } finally {
+            setAiLoading(false);
+        }
+    };
+
+    const weekOptions = Array.from(new Set([4, 6, 8, 10, 12, 16, 20, 24, weeks])).sort((a, b) => a - b);
 
     const onArchive = async () => {
         await archiveRideGoal();
@@ -205,6 +244,46 @@ export default function RideGoalPage() {
                 <section className="rg-panel">
                     <div className="pp-section-title" style={{ marginTop: 0 }}>{g ? "새 목표 정하기" : "목표 정하기"}</div>
 
+                    <div className="rg-ai">
+                        <div className="rg-ai-row">
+                            <input type="text" value={aiRequest} disabled={aiLoading}
+                                   placeholder="AI 에게 바라는 점 (선택) — 예: 3월 300km 브레베, 평일은 1시간만, 무릎 조심"
+                                   onChange={(e) => setAiRequest(e.target.value)} />
+                            <button className="rg-btn" disabled={aiLoading} onClick={onAi}>
+                                {aiLoading ? "AI 가 분석 중… (20~40초)" : "🤖 AI 추천 받기"}
+                            </button>
+                        </div>
+                        <label className="rg-ai-check">
+                            <input type="checkbox" checked={aiLetChoose} onChange={(e) => setAiLetChoose(e.target.checked)} />
+                            초점·기간·주당 시간도 AI 가 정하기 (끄면 아래에서 고른 값 기준)
+                        </label>
+                        {aiError && <div className="rg-warn">{aiError}</div>}
+                        {ai && (
+                            <div className="rg-ai-result">
+                                <div className="rg-ai-summary">🤖 {ai.summary}</div>
+                                <div className="pp-muted">
+                                    {FOCUS.find((f) => f.key === ai.focus)?.label} · {ai.weeks}주 · 주 {ai.weeklyHours}시간 →
+                                    FTP <b>{ai.targetFtp}W</b> · 체중 <b>{ai.targetWeight}kg</b> · <b>{ai.targetWkg}</b> W/kg · 케이던스 <b>{ai.targetCadence}rpm</b>
+                                    (아래 칸에 채웠어요. 고쳐서 저장하세요)
+                                </div>
+                                {ai.reasons.length > 0 && (
+                                    <ul className="rg-reasons">{ai.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+                                )}
+                                {ai.cautions.length > 0 && (
+                                    <ul className="rg-reasons rg-cautions">{ai.cautions.map((r) => <li key={r}>⚠️ {r}</li>)}</ul>
+                                )}
+                                {ai.keySessions.length > 0 && (
+                                    <div className="rg-ai-sessions">
+                                        {ai.keySessions.map((k) => (
+                                            <div key={k.title} className="rg-day"><div className="rg-day-title">{k.title}</div>
+                                                <div className="pp-muted">{k.detail}</div></div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
                     <div className="rg-focus">
                         {FOCUS.map((f) => (
                             <button key={f.key} className={`rg-focus-btn${focus === f.key ? " on" : ""}`} onClick={() => setFocus(f.key)}>
@@ -216,7 +295,7 @@ export default function RideGoalPage() {
                     <div className="rg-form">
                         <label>기간
                             <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
-                                {[4, 6, 8, 10, 12, 16, 20, 24].map((w) => <option key={w} value={w}>{w}주 ({addWeeks(w)})</option>)}
+                                {weekOptions.map((w) => <option key={w} value={w}>{w}주 ({addWeeks(w)})</option>)}
                             </select>
                         </label>
                         <label>주당 훈련 시간
@@ -244,7 +323,7 @@ export default function RideGoalPage() {
                             {preview.ftpGain > 12 && <span className="rg-warn"> · 이 기간엔 꽤 공격적인 목표예요</span>}
                         </div>
                     )}
-                    {sug && (
+                    {sug && !ai && (
                         <ul className="rg-reasons">
                             {sug.reasons.map((r) => <li key={r}>{r}</li>)}
                         </ul>

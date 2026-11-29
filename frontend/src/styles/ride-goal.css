@@ -42,3 +42,19 @@
     .rg-prog { grid-template-columns: 44px 1fr; }
     .rg-prog-edge { display: none; }
 }
+
+.rg-ai { border: 1px dashed #93c5fd; border-radius: 10px; background: #fff; padding: 12px 14px; margin-bottom: 14px; }
+.rg-ai-row { display: flex; gap: 8px; }
+.rg-ai-row input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; }
+.rg-ai-row .rg-btn { white-space: nowrap; }
+.rg-ai-check { display: flex; gap: 6px; align-items: center; font-size: 12px; color: #64748b; margin-top: 8px; }
+.rg-ai-result { margin-top: 12px; border-top: 1px solid #e5e7eb; padding-top: 10px; font-size: 13px; }
+.rg-ai-summary { font-size: 14px; color: #1e293b; margin-bottom: 6px; line-height: 1.6; }
+.rg-ai-result b { color: #2563eb; }
+.rg-cautions { color: #b45309; }
+.rg-ai-sessions { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 10px; }
+.rg-ai-sessions .rg-day { border-top-color: #93c5fd; }
+
+@media (max-width: 720px) {
+    .rg-ai-row { flex-direction: column; }
+}
