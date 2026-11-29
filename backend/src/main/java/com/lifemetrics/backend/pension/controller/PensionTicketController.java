@@ -2,10 +2,12 @@ package com.lifemetrics.backend.pension.controller;
 
 import com.lifemetrics.backend.pension.dto.PensionTicketDto;
 import com.lifemetrics.backend.pension.dto.PensionTicketResponse;
+import com.lifemetrics.backend.pension.dto.PensionTicketRowDto;
 import com.lifemetrics.backend.pension.entity.PensionTicketEntity;
 import com.lifemetrics.backend.pension.repository.PensionTicketRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -97,6 +99,18 @@ public class PensionTicketController {
                             .build()
             );
         }
+    }
+
+    /**
+     * 티켓 원본 벌크 조회 (Flutter sqflite 동기화용). id &gt; after 를 id 오름차순.
+     * GET /api/pension/ticket/all?after=&limit=
+     */
+    @GetMapping("/all")
+    public List<PensionTicketRowDto> all(
+            @RequestParam(defaultValue = "0") long after,
+            @RequestParam(defaultValue = "500") int limit) {
+        return pensionTicketRepository.findRowsAfter(after, PageRequest.of(0, Math.min(Math.max(limit, 1), 1000)))
+                .stream().map(PensionTicketRowDto::new).toList();
     }
 
     /**

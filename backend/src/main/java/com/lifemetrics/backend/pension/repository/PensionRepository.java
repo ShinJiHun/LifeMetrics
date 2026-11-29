@@ -11,6 +11,10 @@ import java.util.Optional;
 @Repository
 public interface PensionRepository extends JpaRepository<PensionNumber, Long> {
 
+    /** 벌크 동기화용: round_number > after 를 회차 오름차순으로. */
+    @Query("SELECT p FROM PensionNumber p WHERE p.roundNumber > :after ORDER BY p.roundNumber ASC")
+    java.util.List<PensionNumber> findRowsAfter(@Param("after") int after, org.springframework.data.domain.Pageable pageable);
+
     // 회차번호로 조회
     Optional<PensionNumber> findByRoundNumber(Integer roundNumber);
 

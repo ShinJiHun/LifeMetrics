@@ -1,10 +1,12 @@
 package com.lifemetrics.backend.pension.controller;
 
+import com.lifemetrics.backend.pension.dto.PensionNumberRowDto;
 import com.lifemetrics.backend.pension.entity.PensionNumber;
 import com.lifemetrics.backend.pension.repository.PensionRepository;
 import com.lifemetrics.backend.pension.service.PensionSyncService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,6 +26,19 @@ public class PensionController {
 
     @Autowired
     private PensionSyncService pensionSyncService;
+
+    /**
+     * 당첨번호 원본 벌크 조회 (Flutter sqflite 동기화용). round &gt; after 를 회차 오름차순.
+     * 최초: after=0 부터 빈 배열까지 페이지네이션. 이후: after=(로컬 최신 회차).
+     * GET /api/pension/numbers?after=&limit=
+     */
+    @GetMapping("/numbers")
+    public List<PensionNumberRowDto> numbers(
+            @RequestParam(defaultValue = "0") int after,
+            @RequestParam(defaultValue = "500") int limit) {
+        return pensionRepository.findRowsAfter(after, PageRequest.of(0, Math.min(Math.max(limit, 1), 1000)))
+                .stream().map(PensionNumberRowDto::new).toList();
+    }
 
     /**
      * 모든 회차 목록 조회 (회차번호, 날짜)

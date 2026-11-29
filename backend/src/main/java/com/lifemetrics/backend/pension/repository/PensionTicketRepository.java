@@ -11,6 +11,11 @@ import java.util.Optional;
 @Repository
 public interface PensionTicketRepository extends JpaRepository<PensionTicketEntity, Long> {
 
+    /** 벌크 동기화용: id > after 를 id 오름차순으로. */
+    @Query("SELECT p FROM PensionTicketEntity p WHERE p.id > :after ORDER BY p.id ASC")
+    List<PensionTicketEntity> findRowsAfter(@org.springframework.data.repository.query.Param("after") long after,
+                                            org.springframework.data.domain.Pageable pageable);
+
     /**
      * 특정 회차의 모든 티켓 조회
      */
