@@ -6,6 +6,7 @@ import com.lifemetrics.backend.lotto.dto.LottoTicketDto;
 import com.lifemetrics.backend.lotto.dto.LottoTicketUploadResponse;
 import com.lifemetrics.backend.lotto.entity.LottoTicketEntity;
 import com.lifemetrics.backend.lotto.repository.LottoTicketRepository;
+import com.lifemetrics.backend.lotto.util.LottoQrParser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -132,6 +133,14 @@ public class LottoTicketOcrService {
             return LottoTicketUploadResponse.fail("동행복권 로또 용지의 QR 코드가 아닙니다.");
         }
 
+        // 1) QR의 v= 파라미터를 직접 해석 (즉시, 외부 호출 없음).
+        LottoQrParser.Parsed parsed = LottoQrParser.parse(qrText);
+        if (parsed != null) {
+            log.info("로또 QR 직접 해석: {}회 {}게임", parsed.round(), parsed.games().size());
+            return saveGames(parsed.round(), null, parsed.games(), "QR", null);
+        }
+
+        // 2) 형식이 다르면 확인 페이지를 받아 Claude로 파싱 (폴백).
         try {
             String html = fetchQrPage(qrText);
             String jsonResponse = callClaudeText(QR_PROMPT + html);
@@ -169,9 +178,17 @@ public class LottoTicketOcrService {
             Integer round, LocalDateTime issuedAt, List<int[]> games, String source, String imagePath
     ) {
         // 같은 회차 + 같은 발행일시로 이미 등록된 게임들 (중복 용지 판별). 발행일시를 못 읽었으면 판별 불가하므로 건너뜀.
-        List<LottoTicketEntity> existing = (round != null && issuedAt != null)
-                ? ticketRepo.findByRoundAndIssuedAt(round, issuedAt)
-                : List.of();
+        // QR은 발행일시가 없으므로 같은 회차의 기존 QR 게임과 번호 구성으로 비교한다(같은 용지 재스캔 방지).
+        List<LottoTicketEntity> existing;
+        if (round != null && issuedAt != null) {
+            existing = ticketRepo.findByRoundAndIssuedAt(round, issuedAt);
+        } else if (round != null && "QR".equals(source)) {
+            existing = ticketRepo.findByRoundOrderByGameNo(round).stream()
+                    .filter(t -> "QR".equals(t.getSource()))
+                    .toList();
+        } else {
+            existing = List.of();
+        }
 
         String ticketGroup = UUID.randomUUID().toString();
 

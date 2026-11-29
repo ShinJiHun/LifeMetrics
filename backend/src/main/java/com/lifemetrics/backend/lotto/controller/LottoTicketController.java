@@ -37,7 +37,7 @@ public class LottoTicketController {
         return ocrService.upload(file);
     }
 
-    /** 로또 용지 QR코드 스캔 → 동행복권 확인 페이지 조회 → 회차/번호 인식 → DB 저장. */
+    /** 로또 용지 QR코드 스캔 → 회차/번호 인식 → DB 저장. (쓰기라 AdminWriteFilter 가 관리자만 허용) */
     @PostMapping("/qr")
     public LottoTicketUploadResponse registerFromQr(@RequestBody LottoQrRequest req) {
         return ocrService.registerFromQr(req.qrText());
