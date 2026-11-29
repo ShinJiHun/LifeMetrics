@@ -1,0 +1,166 @@
+// src/api/rideGoal.ts
+//
+// 라이딩 목표: 지금 파워·케이던스·신체 정보로 훈련 목표치를 제안하고 저장한다.
+
+export type Focus = "FTP" | "ENDURANCE" | "CLIMB" | "VO2";
+
+export interface CadenceBand {
+    label: string;
+    from: number;
+    to: number | null;
+    pct: number;
+    avgPower: number | null;
+}
+
+export interface RideCurrent {
+    ftp: number;
+    ftpSource: string;
+    ftpSetting: number;
+    ftpSettingEstimated: boolean;
+    estimatedFtp: number;
+    recentEstimatedFtp: number;
+    weightKg: number;
+    wkg: number;
+    heightCm: number | null;
+    bmi: number | null;
+    maxHr: number;
+    maxHrEstimated: boolean;
+    avgCadence: number | null;
+    hardCadence: number | null;
+    cadenceRides: number;
+    cadenceBands: CadenceBand[];
+    riderType: string;
+    riderTypeLabel: string;
+    bodyGoalWeight: number | null;
+    bodyGoalDate: string | null;
+}
+
+export interface RideSuggestion {
+    focus: Focus;
+    weeks: number;
+    weeklyHours: number;
+    targetFtp: number;
+    targetWeight: number;
+    targetWkg: number;
+    targetCadence: number;
+    reasons: string[];
+}
+
+export interface RideGoal {
+    id: number;
+    status: string;
+    focus: Focus;
+    startDate: string;
+    targetDate: string;
+    weeklyHours: number | null;
+    startFtp: number | null;
+    targetFtp: number;
+    startWeight: number | null;
+    targetWeight: number | null;
+    startCadence: number | null;
+    targetCadence: number | null;
+    notes: string | null;
+}
+
+export interface Workout {
+    key: string;
+    name: string;
+    zone: string;
+    fromW: number;
+    toW: number;
+    cadenceFrom: number;
+    cadenceTo: number;
+    hrFrom: number | null;
+    hrTo: number | null;
+    example: string;
+    purpose: string;
+}
+
+export interface Session {
+    day: string;
+    workoutKey: string;
+    title: string;
+    minutes: number;
+}
+
+export interface Milestone {
+    date: string;
+    week: number;
+    ftp: number;
+    weight: number | null;
+    wkg: number | null;
+}
+
+export interface RideProgress {
+    weeksTotal: number;
+    weeksElapsed: number;
+    daysLeft: number;
+    timePct: number;
+    ftpStart: number | null;
+    ftpNow: number;
+    ftpTarget: number;
+    ftpPct: number | null;
+    weightStart: number | null;
+    weightNow: number;
+    weightTarget: number | null;
+    cadenceStart: number | null;
+    cadenceNow: number | null;
+    cadenceTarget: number | null;
+    milestones: Milestone[];
+}
+
+export interface RideGoalView {
+    current: RideCurrent;
+    suggestion: RideSuggestion;
+    goal: RideGoal | null;
+    workouts: Workout[];
+    week: Session[];
+    progress: RideProgress | null;
+}
+
+export interface SaveRideGoal {
+    focus: Focus;
+    targetDate: string;
+    weeklyHours: number;
+    targetFtp: number;
+    targetWeight: number | null;
+    targetCadence: number | null;
+    notes: string | null;
+}
+
+async function errorMessage(res: Response, fallback: string): Promise<string> {
+    try {
+        const body = await res.json();
+        return body.message || fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+export async function fetchRideGoal(userId = 1): Promise<RideGoalView> {
+    const res = await fetch(`/api/ride/goal?userId=${userId}`);
+    if (!res.ok) throw new Error("라이딩 목표를 불러오지 못했습니다.");
+    return res.json();
+}
+
+export async function fetchRideSuggestion(focus: Focus, weeks: number, weeklyHours: number, userId = 1): Promise<RideSuggestion> {
+    const q = new URLSearchParams({ userId: String(userId), focus, weeks: String(weeks), weeklyHours: String(weeklyHours) });
+    const res = await fetch(`/api/ride/goal/suggestion?${q}`);
+    if (!res.ok) throw new Error("제안을 계산하지 못했습니다.");
+    return res.json();
+}
+
+export async function saveRideGoal(goal: SaveRideGoal, userId = 1): Promise<RideGoal> {
+    const res = await fetch(`/api/ride/goal?userId=${userId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(goal),
+    });
+    if (!res.ok) throw new Error(await errorMessage(res, "목표를 저장하지 못했습니다."));
+    return res.json();
+}
+
+export async function archiveRideGoal(userId = 1): Promise<void> {
+    const res = await fetch(`/api/ride/goal?userId=${userId}`, { method: "DELETE" });
+    if (!res.ok) throw new Error("목표를 내리지 못했습니다.");
+}

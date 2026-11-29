@@ -31,6 +31,7 @@ import RandonneuringRecordPage from "@/pages/ride/riding/RandonneuringRecordPage
 import BrevePlanPage from "@/pages/ride/plan/BrevePlanPage";
 import PermanentCoursesPage from "@/pages/ride/plan/PermanentCoursesPage";
 import LiveRidePage from "@/pages/ride/plan/LiveRidingPage";
+import RideGoalPage from "@/pages/ride/plan/RideGoalPage";
 import ActivityDetailPage from "@/pages/ride/riding/ActivityDetailPage";
 import DeviceListPage from "@/pages/ride/riding/DeviceListPage";
 import RideLivePage from "@/pages/ride/riding/RideLivePage";
@@ -90,6 +91,7 @@ export default function App() {
                 <Route path="/plan/brevet" element={<BrevePlanPage />} />
                 <Route path="/plan/permanent" element={<PermanentCoursesPage />} />
                 <Route path="/plan/live" element={<LiveRidePage />} />
+                <Route path="/plan/ride-goal" element={<RideGoalPage />} />
                 <Route path="/plan/touring" element={<div style={{ padding: 24 }}>🏕️ 투어링 계획 (준비중)</div>} />
                 <Route path="/plan/body-goal" element={<BodyGoalPage />} />
                 <Route path="/guide/glossary" element={<GlossaryPage />} />
