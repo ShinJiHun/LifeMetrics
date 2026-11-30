@@ -21,6 +21,18 @@ class DiaryInboxFileNameTest {
     }
 
     @Test
+    void 여러_AI_출처를_파일_이름으로_구분한다() {
+        assertThat(DiaryService.folderSource("gpt-2026-11-30-회사.md")).isEqualTo("gpt");
+        assertThat(DiaryService.folderSource("ChatGPT-정리.md")).isEqualTo("gpt");
+        assertThat(DiaryService.folderSource("gemini-정리.md")).isEqualTo("gemini");
+        assertThat(DiaryService.folderSource("ai-grok-정리.md")).isEqualTo("ai");
+        assertThat(DiaryService.folderSource("일기.md")).isEqualTo("cli");
+        for (String src : new String[] {"gpt", "gemini", "ai"}) {
+            assertThat(DiaryService.folderSource(DiaryService.inboxFileName("오늘 정리.md", src))).isEqualTo(src);
+        }
+    }
+
+    @Test
     void 경로_문자와_확장자를_정리한다() {
         assertThat(DiaryService.inboxFileName("../../etc/passwd", "cli")).isEqualTo("passwd.md");
         assertThat(DiaryService.inboxFileName("C:\\x\\app-a.md", "app")).isEqualTo("app-a.md");

@@ -10,7 +10,8 @@ const afterPublish = <T,>(data: T): T => {
     return data;
 };
 
-export type NoteSource = "app" | "cli" | "manual";
+/** 메모 출처. ai 는 Grok·Perplexity·Copilot 등 그 밖의 AI. */
+export type NoteSource = "app" | "cli" | "gpt" | "gemini" | "ai" | "manual";
 
 export interface DiaryNote {
     id: number;

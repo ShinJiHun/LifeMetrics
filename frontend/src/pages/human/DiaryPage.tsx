@@ -31,7 +31,14 @@ import LectureCard from "./LectureCard";
 import "@/styles/markdown.css";
 import "@/styles/diary.css";
 
-const SOURCE_LABEL: Record<NoteSource, string> = { app: "Claude 앱", cli: "Claude Code", manual: "직접" };
+const SOURCE_LABEL: Record<NoteSource, string> = {
+    app: "Claude 앱",
+    cli: "Claude Code",
+    gpt: "ChatGPT",
+    gemini: "Gemini",
+    ai: "기타 AI",
+    manual: "직접",
+};
 
 const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 const shiftDate = (d: string, days: number) => {
@@ -266,6 +273,9 @@ function Guide() {
                     <b>Claude Code (맥)</b>: 맥 폴더에 저장된 .md 파일을 여기서 올리거나 scp로 위 폴더에 보냅니다.
                 </li>
                 <li>
+                    <b>ChatGPT · Gemini · 기타 AI</b>: 아래 지침을 프로젝트(Gem·GPTs·사용자 지침)에 넣되 파일 이름 접두어만 <code>gpt-</code> / <code>gemini-</code> / <code>ai-</code>로 바꾸세요. 받은 .md 를 올리면 이름으로 출처가 잡히고, 붙여넣을 때는 아래 칸에서 출처를 고르면 됩니다.
+                </li>
+                <li>
                     <b>[기록 불러오기]</b>: 운동 시트(PT·유산소)를 바로 가져온 뒤 그날 운동·식단·걸음 수·업무 일지를 메모 칸에 틀로 채웁니다. 느낌을 덧붙여 [메모 추가] → [지금 만들기].
                 </li>
                 <li>
@@ -380,7 +390,7 @@ function NoteForm({ date, busy, onAdd }: { date: string; busy: boolean; onAdd: (
             <textarea
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="오늘 있었던 일, Claude 대화 정리를 붙여넣기…"
+                placeholder="오늘 있었던 일, AI(Claude·ChatGPT·Gemini 등) 대화 정리를 붙여넣기…"
                 rows={5}
             />
             <div className="diary-form-row">
@@ -388,6 +398,9 @@ function NoteForm({ date, busy, onAdd }: { date: string; busy: boolean; onAdd: (
                     <option value="manual">직접 쓴 메모</option>
                     <option value="app">Claude 앱 정리</option>
                     <option value="cli">Claude Code 정리</option>
+                    <option value="gpt">ChatGPT 정리</option>
+                    <option value="gemini">Gemini 정리</option>
+                    <option value="ai">기타 AI 정리</option>
                 </select>
                 <button onClick={loadRecords} disabled={busy} title="운동 시트를 바로 가져와 그날 운동·식단·걸음 수·업무 일지로 메모 틀을 채웁니다">
                     🏋️ 기록 불러오기
@@ -462,10 +475,17 @@ function recordTemplate(records?: Rec): string {
     return lines.join("\n");
 }
 
-/** 파일 이름으로 출처를 정한다(서버 폴더 규칙과 같음). 접두어가 없으면 Claude 앱 정리로 본다 — 앱에서 받은 .md 를 올리는 게 주 용도. */
+/**
+ * 파일 이름으로 출처를 정한다(서버 폴더 규칙과 같음: gpt*·chatgpt* / gemini* / ai-* / cli* / manual*).
+ * 접두어가 없으면 Claude 앱 정리로 본다 — 앱에서 받은 .md 를 올리는 게 주 용도.
+ */
 function fileSource(name: string): NoteSource {
-    if (name.startsWith("cli")) return "cli";
-    if (name.startsWith("manual")) return "manual";
+    const n = name.toLowerCase();
+    if (n.startsWith("cli")) return "cli";
+    if (n.startsWith("gpt") || n.startsWith("chatgpt")) return "gpt";
+    if (n.startsWith("gemini")) return "gemini";
+    if (n.startsWith("ai-")) return "ai";
+    if (n.startsWith("manual")) return "manual";
     return "app";
 }
 
@@ -521,7 +541,7 @@ function UploadZone({ date, busy, onAdd }: { date: string; busy: boolean; onAdd:
                 <input type="file" accept=".md,.txt,.markdown,text/markdown,text/plain" multiple onChange={onPick} disabled={busy} hidden />
             </label>
             <span className="diary-drop-hint">
-                Claude 대화 정리 파일을 여기로 끌어다 놓아도 됩니다 · {date} 메모로 저장, 원본은 NAS 에도 보관
+                AI 대화 정리 파일을 여기로 끌어다 놓아도 됩니다 · {date} 메모로 저장, 원본은 NAS 에도 보관
             </span>
             {result && <div className="diary-drop-result">{result}</div>}
         </div>

@@ -204,6 +204,18 @@ a.diary-link {
     background: #eff6ff;
     color: #1d4ed8;
 }
+.diary-note-head .src-gpt {
+    background: #ecfdf5;
+    color: #047857;
+}
+.diary-note-head .src-gemini {
+    background: #f5f3ff;
+    color: #6d28d9;
+}
+.diary-note-head .src-ai {
+    background: #fdf2f8;
+    color: #be185d;
+}
 .diary-note-head .fname {
     overflow: hidden;
     text-overflow: ellipsis;

@@ -147,7 +147,7 @@ public class DiaryService {
         if (content == null || content.isBlank()) throw bad("메모 내용이 비어 있습니다.");
         if (content.getBytes(StandardCharsets.UTF_8).length > MAX_NOTE_BYTES) throw bad("메모가 너무 큽니다 (최대 1MB).");
         String src = switch (source == null ? "" : source) {
-            case "app", "cli", "manual" -> source;
+            case "app", "cli", "gpt", "gemini", "ai", "manual" -> source;
             default -> "manual";
         };
         String name = inboxFileName(fileName, src);
@@ -187,9 +187,18 @@ public class DiaryService {
         }
     }
 
-    /** 폴더에서 가져올 때 파일 이름으로 정하는 출처. app* → Claude 앱, manual* → 직접 입력, 나머지 → Claude Code. */
+    /**
+     * 폴더에서 가져올 때 파일 이름으로 정하는 출처. app* → Claude 앱, gpt*·chatgpt* → ChatGPT, gemini* → Gemini,
+     * ai-* → 기타 AI, manual* → 직접 입력, 나머지 → Claude Code.
+     */
     static String folderSource(String name) {
-        return name.startsWith("app") ? "app" : name.startsWith("manual") ? "manual" : "cli";
+        String n = name.toLowerCase(java.util.Locale.ROOT);
+        if (n.startsWith("app")) return "app";
+        if (n.startsWith("gpt") || n.startsWith("chatgpt")) return "gpt";
+        if (n.startsWith("gemini")) return "gemini";
+        if (n.startsWith("ai-")) return "ai";
+        if (n.startsWith("manual")) return "manual";
+        return "cli";
     }
 
     /**
@@ -469,6 +478,9 @@ public class DiaryService {
         return switch (s) {
             case "app" -> "Claude 앱 대화 정리";
             case "cli" -> "Claude Code 대화 정리";
+            case "gpt" -> "ChatGPT 대화 정리";
+            case "gemini" -> "Gemini 대화 정리";
+            case "ai" -> "기타 AI 대화 정리";
             default -> "직접 쓴 메모";
         };
     }
