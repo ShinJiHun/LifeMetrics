@@ -26,7 +26,9 @@ public class GetFitnessSessionsTool implements AthleteTool {
 
     @Override
     public String description() {
-        return "기간 안의 웨이트 트레이닝 세션을 날짜순으로 조회한다: 날짜(PT 여부), 운동 종목, 총 세트 수, 볼륨(kg). "
+        return "기간 안의 웨이트 트레이닝 세션을 날짜순으로 조회한다: 날짜(PT 여부), 종목별 무게×횟수×세트 "
+                + "(예: 벤치프레스 60kg×10회×4세트 = 60kg 을 10회씩 4세트, 같은 무게·횟수의 연속 세트는 묶음), "
+                + "유산소는 시간·거리·심박, 그리고 하루 총 세트 수와 볼륨(kg). "
                 + "한 번에 최대 " + MAX_DAYS + "일.";
     }
 

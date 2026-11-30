@@ -150,7 +150,7 @@ public class AthleteContextService {
 
     /** 기간 안의 웨이트 세션, 날짜순 (get_fitness_sessions). */
     public List<String> fitnessLines(long userId, LocalDate from, LocalDate to) {
-        return fitness(userId, from, to);
+        return fitness(userId, from, to, true);
     }
 
     /** 치료·부상 목록. activeOnly 면 today 에 진행 중인 것만 (get_treatments). */
@@ -449,21 +449,69 @@ public class AthleteContextService {
     }
 
     private List<String> fitness(long userId, LocalDate from, LocalDate today) {
+        return fitness(userId, from, today, false);
+    }
+
+    /** detailed 면 종목마다 무게×횟수×세트(유산소는 시간·거리·심박)까지 넣는다 (get_fitness_sessions 전용). */
+    private List<String> fitness(long userId, LocalDate from, LocalDate today, boolean detailed) {
         List<String> lines = new ArrayList<>();
         for (YearMonth ym = YearMonth.from(from); !ym.isAfter(YearMonth.from(today)); ym = ym.plusMonths(1)) {
             for (ExerciseHistoryResponse s : exerciseLogService.getHistory(userId, ym.toString())) {
                 LocalDate d = LocalDate.parse(s.getSessionDate());
                 if (d.isBefore(from) || d.isAfter(today)) continue;
                 List<String> names = new ArrayList<>();
-                for (ExerciseHistoryResponse.ExerciseLogDto log : s.getLogs()) names.add(log.getExerciseNameKo());
+                for (ExerciseHistoryResponse.ExerciseLogDto log : s.getLogs()) {
+                    names.add(detailed ? exerciseDetail(log) : log.getExerciseNameKo());
+                }
                 lines.add(d + (Boolean.TRUE.equals(s.getIsPT()) ? " (PT)" : "")
-                        + ": " + String.join(", ", names)
-                        + " / " + (s.getTotalSets() == null ? "-" : s.getTotalSets()) + "세트"
+                        + ": " + String.join(detailed ? " / " : ", ", names)
+                        + (detailed ? " — 총 " : " / ") + (s.getTotalSets() == null ? "-" : s.getTotalSets()) + "세트"
                         + ", 볼륨 " + num(s.getTotalVolume(), "kg"));
             }
         }
         lines.sort(null);
         return lines;
+    }
+
+    /**
+     * 종목 한 개를 "벤치프레스 60kg×10회×4세트, 65kg×6회×1세트" 처럼 쓴다. 무게·횟수가 같은 연속 세트는 묶는다.
+     * 유산소는 "러닝머신 20분 3.1km 145bpm".
+     */
+    static String exerciseDetail(ExerciseHistoryResponse.ExerciseLogDto log) {
+        StringBuilder b = new StringBuilder(log.getExerciseNameKo() == null ? "?" : log.getExerciseNameKo());
+        if (Boolean.TRUE.equals(log.getCardio())) {
+            if (log.getDurationSec() != null) b.append(' ').append(Math.round(log.getDurationSec() / 60.0)).append("분");
+            if (log.getDistanceKm() != null) b.append(' ').append(num(log.getDistanceKm(), "km"));
+            if (log.getKcal() != null) b.append(' ').append(log.getKcal()).append("kcal");
+            if (log.getAvgHr() != null) b.append(' ').append(log.getAvgHr()).append("bpm");
+            return b.toString();
+        }
+        List<ExerciseHistoryResponse.ExerciseSetDto> sets = log.getSets();
+        if (sets == null || sets.isEmpty()) return b.toString();
+        List<ExerciseHistoryResponse.ExerciseSetDto> ordered = new ArrayList<>(sets);
+        ordered.sort(java.util.Comparator.comparing(ExerciseHistoryResponse.ExerciseSetDto::getSetNumber,
+                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())));
+        List<String> groups = new ArrayList<>();
+        Double w = null;
+        Integer r = null;
+        int count = 0;
+        for (ExerciseHistoryResponse.ExerciseSetDto set : ordered) {
+            if (count > 0 && java.util.Objects.equals(w, set.getWeight()) && java.util.Objects.equals(r, set.getReps())) {
+                count++;
+                continue;
+            }
+            if (count > 0) groups.add(setGroup(w, r, count));
+            w = set.getWeight();
+            r = set.getReps();
+            count = 1;
+        }
+        groups.add(setGroup(w, r, count));
+        return b.append(' ').append(String.join(", ", groups)).toString();
+    }
+
+    private static String setGroup(Double weight, Integer reps, int count) {
+        String wt = weight == null || weight == 0 ? "맨몸" : num(weight, "kg");
+        return wt + "×" + (reps == null ? "-" : reps) + "회×" + count + "세트";
     }
 
     // ── 치료·진료 ─────────────────────────────────────
