@@ -310,6 +310,7 @@ public class ActivityService {
                 .avgHeartRate(core.getAvgHeartRate())
                 .maxHeartRate(core.getMaxHeartRate())
                 .avgPower(core.getAvgPower())
+                .normalizedPower(core.getNormalizedPower())
                 .maxPower(core.getMaxPower())
                 .hasPower(core.getHasPower())
                 .avgCadence(core.getAvgCadence())

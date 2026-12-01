@@ -72,6 +72,7 @@ public class ActivityDetailMapper {
                 .avgHeartRate(activity.getAvgHeartRate())
                 .maxHeartRate(activity.getMaxHeartRate())
                 .avgPower(activity.getAvgPower())
+                .normalizedPower(activity.getNormalizedPower())
                 .maxPower(activity.getMaxPower())
                 .hasPower(activity.getHasPower())
                 .avgCadence(activity.getAvgCadence())

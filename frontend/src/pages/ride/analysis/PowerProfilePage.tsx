@@ -44,7 +44,7 @@ export default function PowerProfilePage() {
             <h1>파워 프로필</h1>
             <div className="pp-subtitle">
                 파워미터 기록 {data.rideCount}회 · {data.totalHours.toLocaleString()}시간 · {data.totalKm.toLocaleString()}km
-                ({data.meterSince}부터) · 체중 {data.weightKg}kg 기준
+                ({data.meterSince}부터) · 현재 체중 {data.weightKg}kg · W/kg는 기록한 날 체중 기준
             </div>
 
             {/* 성향 */}

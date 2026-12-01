@@ -36,6 +36,7 @@ public class ActivitySummaryDto {
     private Double avgHeartRate;
     private Double maxHeartRate;
     private Double avgPower;
+    private Double normalizedPower;     // NP (파워미터 기록만, 없으면 null)
     private Double maxPower;
     private Boolean hasPower;
     private Double avgCadence;
