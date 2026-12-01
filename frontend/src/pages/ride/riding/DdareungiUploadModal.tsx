@@ -88,6 +88,125 @@ const ROUTE_LABEL: Record<string, string> = {
 
 const fmtTime = (s?: string) => (s ? s.replace("T", " ").slice(5, 16) : "-");
 
+// Strava 에서 "따릉이" 장비로 기록된 활동 가져오기
+interface StravaRide {
+    status: "saved" | "duplicate" | "preview" | "fail";
+    activityId?: number;
+    stravaId: number;
+    name?: string;
+    rentStation?: string;
+    returnStation?: string;
+    startTime?: string;
+    endTime?: string;
+    distanceKm?: number;
+    durationMin?: number;
+    calories?: number;
+    caloriesSource?: "strava" | "met";
+    avgHeartRate?: number;
+    hasRoute: boolean;
+    message?: string;
+}
+
+interface StravaResult {
+    gears: string[];
+    scanned: number;
+    rides: StravaRide[];
+    message?: string;
+}
+
+const STRAVA_DAYS = [7, 30, 90];
+
+async function stravaImport(days: number, dryRun: boolean): Promise<StravaResult> {
+    const res = await fetch(`/api/ddareungi/strava/import?days=${days}&dryRun=${dryRun}`, {method: "POST"});
+    if (res.status === 403) throw new Error("관리자 로그인이 필요합니다");
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(body?.message ?? `HTTP ${res.status}`);
+    return body as StravaResult;
+}
+
+function StravaSection({onSuccess}: {onSuccess: () => void}) {
+    const [days, setDays] = useState(30);
+    const [busy, setBusy] = useState<"" | "preview" | "save">("");
+    const [result, setResult] = useState<StravaResult | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const run = async (dryRun: boolean) => {
+        setBusy(dryRun ? "preview" : "save");
+        setError(null);
+        try {
+            const r = await stravaImport(days, dryRun);
+            setResult(r);
+            if (!dryRun && r.rides.some(x => x.status === "saved")) onSuccess();
+        } catch (e) {
+            setError(`Strava 가져오기 실패: ${(e as Error).message}`);
+        } finally {
+            setBusy("");
+        }
+    };
+
+    const savable = result?.rides.some(r => r.status === "preview");
+
+    return (
+        <div style={{background: "#0f172a", borderRadius: 8, padding: 12, marginBottom: 14}}>
+            <div style={{display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap"}}>
+                <span style={{color: "#fc4c02", fontWeight: 600, fontSize: 14}}>Strava에서 가져오기</span>
+                <select value={days} onChange={e => { setDays(Number(e.target.value)); setResult(null); }}
+                        disabled={!!busy}
+                        style={{background: "#1e293b", color: "#e2e8f0", border: "1px solid #334155", borderRadius: 6, padding: "4px 6px", fontSize: 12}}>
+                    {STRAVA_DAYS.map(d => <option key={d} value={d}>최근 {d}일</option>)}
+                </select>
+                <button disabled={!!busy} onClick={() => run(true)} style={{
+                    marginLeft: "auto", padding: "6px 12px", borderRadius: 6, border: "none",
+                    background: "#fc4c02", color: "#fff", fontSize: 13, cursor: "pointer"
+                }}>
+                    {busy === "preview" ? "찾는 중…" : "찾기"}
+                </button>
+            </div>
+            <p style={{color: "#64748b", fontSize: 11, margin: "6px 0 0"}}>
+                Strava 장비(Gear) 이름이 "따릉이"인 활동만 가져와요. 실제 GPS 경로·심박이 같이 들어오고,
+                같은 시간대 기록(캡처로 올린 것 포함)이 있으면 건너뜁니다.
+            </p>
+            {error && <p style={{color: "#f87171", fontSize: 12, margin: "8px 0 0"}}>{error}</p>}
+            {result && (
+                <div style={{marginTop: 8}}>
+                    <div style={{color: "#64748b", fontSize: 11, marginBottom: 4}}>
+                        Strava 활동 {result.scanned}건 확인
+                        {result.gears.length > 0 && ` · 장비: ${result.gears.join(", ")}`}
+                    </div>
+                    {result.message && <div style={{color: "#fbbf24", fontSize: 12}}>{result.message}</div>}
+                    <div style={{maxHeight: 220, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4}}>
+                        {result.rides.map(r => (
+                            <div key={r.stravaId} style={{background: "#1e293b", borderRadius: 6, padding: "6px 10px"}}>
+                                <div style={{display: "flex", justifyContent: "space-between", color: "#e2e8f0", fontSize: 13, gap: 8}}>
+                                    <span>{r.rentStation && r.returnStation ? `${r.rentStation} → ${r.returnStation}` : (r.name ?? "따릉이")}</span>
+                                    <span style={{whiteSpace: "nowrap"}}>{STATUS_LABEL[r.status] ?? r.status}</span>
+                                </div>
+                                <div style={{color: "#94a3b8", fontSize: 12, marginTop: 2}}>
+                                    {fmtTime(r.startTime)} ~ {fmtTime(r.endTime)}
+                                    {r.distanceKm != null && ` · ${r.distanceKm}km`}
+                                    {r.durationMin != null && ` · ${r.durationMin}분`}
+                                    {r.avgHeartRate != null && ` · ♥${r.avgHeartRate}`}
+                                    {r.calories != null && ` · ${r.calories}kcal${r.caloriesSource === "met" ? "(추정)" : ""}`}
+                                    {r.hasRoute ? " · GPS 경로" : " · 경로 없음"}
+                                </div>
+                                {r.message && <div style={{color: "#fbbf24", fontSize: 11, marginTop: 2}}>{r.message}</div>}
+                            </div>
+                        ))}
+                    </div>
+                    {savable && (
+                        <button disabled={!!busy} onClick={() => run(false)} style={{
+                            marginTop: 8, width: "100%", padding: "8px 0", borderRadius: 8,
+                            background: "#15803d", border: "none", color: "#f0fdf4", fontSize: 14, cursor: "pointer"
+                        }}>
+                            {busy === "save" ? "저장 중…" : `${result.rides.filter(r => r.status === "preview").length}건 저장`}
+                        </button>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
 export default function DdareungiUploadModal({onClose, onSuccess}: {
     onClose: () => void;
     onSuccess: () => void;
@@ -142,14 +261,16 @@ export default function DdareungiUploadModal({onClose, onSuccess}: {
         }}>
             <div style={{background: "#1e293b", borderRadius: 12, padding: 24, width: 520, maxWidth: "92vw"}}>
                 <div style={{display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12}}>
-                    <h3 style={{color: "#e2e8f0", margin: 0}}>🚲 따릉이 이용내역 업로드</h3>
+                    <h3 style={{color: "#e2e8f0", margin: 0}}>🚲 따릉이 기록 추가</h3>
                     <button onClick={onClose} style={{
                         background: "none", border: "none", color: "#94a3b8", fontSize: 20, cursor: "pointer"
                     }}>✕
                     </button>
                 </div>
+                <StravaSection onSuccess={onSuccess}/>
+
                 <p style={{color: "#64748b", fontSize: 12, margin: "0 0 12px"}}>
-                    따릉이 앱 이용내역 화면 캡처를 올리면 대여·반납 정보와 칼로리를 읽고,
+                    또는 따릉이 앱 이용내역 화면 캡처를 올리면 대여·반납 정보와 칼로리를 읽고,
                     대여소 사이 자전거 길찾기로 경로를 추정해 활동으로 추가합니다.
                 </p>
 

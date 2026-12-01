@@ -120,6 +120,16 @@ public class DdareungiStationService {
         return geocode(name);
     }
 
+    /** 좌표에서 maxM 이내 가장 가까운 대여소 (Strava GPS 시작·끝점 → 대여·반납소 이름). */
+    public Optional<StationPoint> nearest(double lat, double lon, double maxM) {
+        double dLat = maxM / 111_000.0;
+        double dLon = maxM / (111_000.0 * Math.cos(Math.toRadians(lat)));
+        return stationRepository.findInBox(lat, lon, dLat, dLon).stream()
+                .map(this::toPoint)
+                .filter(p -> DdareungiImportService.haversineM(lat, lon, p.lat(), p.lon()) <= maxM)
+                .min(Comparator.comparingDouble(p -> DdareungiImportService.haversineM(lat, lon, p.lat(), p.lon())));
+    }
+
     private Optional<StationPoint> geocode(String name) {
         if (mapboxToken == null || mapboxToken.isBlank()) return Optional.empty();
         try {

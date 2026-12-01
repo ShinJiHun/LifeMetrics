@@ -22,6 +22,7 @@ public class DdareungiController {
     private final DdareungiStationService stationService;
     private final SlackNotifier slackNotifier;
     private final DdareungiJobService jobService;
+    private final DdareungiStravaService stravaService;
     private final AdminWriteFilter adminWriteFilter;
 
     /**
@@ -65,6 +66,27 @@ public class DdareungiController {
             if (saved > 0) slackNotifier.send("🚲 *따릉이 기록 " + saved + "건 추가*");
         }
         return ResponseEntity.ok(results);
+    }
+
+    /**
+     * Strava 에서 "따릉이" 장비로 기록된 최근 활동을 가져온다.
+     * dryRun=true 면 저장하지 않고 가져올 목록만 돌려준다. (POST 라 관리자만 — AdminWriteFilter)
+     */
+    @PostMapping("/strava/import")
+    public ResponseEntity<?> importFromStrava(
+            @RequestParam(defaultValue = "1") Long userId,
+            @RequestParam(defaultValue = "30") int days,
+            @RequestParam(defaultValue = "true") boolean dryRun) {
+        try {
+            DdareungiStravaService.Result result = stravaService.importRecent(userId, Math.max(1, Math.min(days, 365)), dryRun);
+            if (!dryRun) {
+                long saved = result.rides().stream().filter(r -> "saved".equals(r.status())).count();
+                if (saved > 0) slackNotifier.send("🚲 *따릉이 기록 " + saved + "건 추가 (Strava)*");
+            }
+            return ResponseEntity.ok(result);
+        } catch (StravaClient.StravaException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
     }
 
     /** 서울 열린데이터 bikeList 로 대여소 좌표 캐시를 갱신한다. */
