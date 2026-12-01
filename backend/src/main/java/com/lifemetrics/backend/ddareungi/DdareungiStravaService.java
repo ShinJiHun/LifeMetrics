@@ -49,7 +49,7 @@ public class DdareungiStravaService {
     }
 
     public record Ride(
-            String status,          // saved / duplicate / preview / fail
+            String status,          // saved / replaced / duplicate / preview / replace / fail
             Long activityId,
             long stravaId,
             String name,
@@ -160,21 +160,33 @@ public class DdareungiStravaService {
             return new Ride("duplicate", existing, stravaId, name, rent, ret, start.toString(), end.toString(),
                     distanceKm, elapsed / 60, null, null, avgHr, hasRoute, "이미 가져온 활동");
         }
-        Long overlap = queryId("""
+        // 캡처로 올린 따릉이 기록(Strava 아님)과 시간이 겹치면 → 그 기록을 Strava 데이터로 교체
+        Long captureId = queryId("""
                 SELECT id FROM activity_core
-                WHERE user_id = :uid AND start_time BETWEEN :from AND :to
+                WHERE user_id = :uid AND ride_type = :rideType AND strava_activity_id IS NULL
+                  AND start_time <= :endPlus AND COALESCE(end_time, start_time) >= :startMinus
                 ORDER BY ABS(TIMESTAMPDIFF(SECOND, start_time, :start)) LIMIT 1
-                """, Map.of("uid", userId, "from", start.minusMinutes(OVERLAP_MIN), "to", start.plusMinutes(OVERLAP_MIN),
-                "start", start));
-        if (overlap != null) {
-            return new Ride("duplicate", overlap, stravaId, name, rent, ret, start.toString(), end.toString(),
-                    distanceKm, elapsed / 60, null, null, avgHr, hasRoute,
-                    "같은 시간대 기록이 이미 있음 (id " + overlap + ")");
+                """, Map.of("uid", userId, "rideType", DdareungiImportService.RIDE_TYPE,
+                "startMinus", start.minusMinutes(OVERLAP_MIN), "endPlus", end.plusMinutes(OVERLAP_MIN), "start", start));
+        if (captureId == null) {
+            Long overlap = queryId("""
+                    SELECT id FROM activity_core
+                    WHERE user_id = :uid AND start_time BETWEEN :from AND :to
+                    ORDER BY ABS(TIMESTAMPDIFF(SECOND, start_time, :start)) LIMIT 1
+                    """, Map.of("uid", userId, "from", start.minusMinutes(OVERLAP_MIN), "to", start.plusMinutes(OVERLAP_MIN),
+                    "start", start));
+            if (overlap != null) {
+                return new Ride("duplicate", overlap, stravaId, name, rent, ret, start.toString(), end.toString(),
+                        distanceKm, elapsed / 60, null, null, avgHr, hasRoute,
+                        "같은 시간대 기록이 이미 있음 (id " + overlap + ")");
+            }
         }
 
         if (dryRun) {
-            return new Ride("preview", null, stravaId, name, rent, ret, start.toString(), end.toString(),
-                    distanceKm, elapsed / 60, null, null, avgHr, hasRoute, stationNote(s, e, from, to));
+            return new Ride(captureId != null ? "replace" : "preview", captureId, stravaId, name, rent, ret,
+                    start.toString(), end.toString(), distanceKm, elapsed / 60, null, null, avgHr, hasRoute,
+                    joinNotes(captureId != null ? "캡처로 올린 기록(id " + captureId + ")을 Strava 데이터로 교체" : null,
+                            stationNote(s, e, from, to)));
         }
 
         // 저장: 상세(칼로리·전체 polyline) 조회
@@ -196,7 +208,8 @@ public class DdareungiStravaService {
 
         String title = rent != null && ret != null ? "따릉이 " + rent + " → " + ret
                 : name != null ? name : "따릉이";
-        long id = Long.parseLong("9" + start.format(ID_FMT));
+        // 교체면 캡처 기록의 id 를 그대로 쓴다(날씨 등 id 로 붙은 데이터 유지)
+        long id = captureId != null ? captureId : Long.parseLong("9" + start.format(ID_FMT));
 
         MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("id", id)
@@ -223,22 +236,43 @@ public class DdareungiStravaService {
                 .addValue("loc", truncate(rent, 100))
                 .addValue("rideType", DdareungiImportService.RIDE_TYPE)
                 .addValue("sid", stravaId);
-        jdbc.update("""
-                INSERT INTO activity_core
-                  (id, user_id, filename, name, start_time, end_time, total_distance, moving_time, elapsed_time,
-                   total_ascent, avg_speed, max_speed, avg_cadence, avg_heart_rate, max_heart_rate, calories,
-                   start_lat, start_lon, end_lat, end_lon, polyline, location_name, ride_type,
-                   strava_activity_id, strava_synced_at, strava_match_status)
-                VALUES
-                  (:id, :userId, :filename, :name, :start, :end, :dist, :moving, :elapsed,
-                   :ascent, :avg, :max, :cad, :avgHr, :maxHr, :cal,
-                   :sLat, :sLon, :eLat, :eLon, :poly, :loc, :rideType,
-                   :sid, NOW(), 'MATCHED')
-                """, p);
-        log.info("Strava 따릉이 저장 id={} strava={} {} {}m {}kcal", id, stravaId, title, distanceM, calories);
+        if (captureId != null) {
+            // 캡처로 올린 따릉이 기록만 덮어쓴다 (조건을 다시 걸어 다른 기록은 건드리지 않게)
+            int n = jdbc.update("""
+                    UPDATE activity_core SET
+                      filename = :filename, name = :name, start_time = :start, end_time = :end,
+                      total_distance = :dist, moving_time = :moving, elapsed_time = :elapsed,
+                      total_ascent = :ascent, avg_speed = :avg, max_speed = :max, avg_cadence = :cad,
+                      avg_heart_rate = :avgHr, max_heart_rate = :maxHr, calories = :cal,
+                      start_lat = :sLat, start_lon = :sLon, end_lat = :eLat, end_lon = :eLon,
+                      polyline = :poly, location_name = :loc,
+                      strava_activity_id = :sid, strava_synced_at = NOW(), strava_match_status = 'MATCHED'
+                    WHERE id = :id AND user_id = :userId AND ride_type = :rideType AND strava_activity_id IS NULL
+                    """, p);
+            if (n == 0) {
+                return new Ride("fail", captureId, stravaId, name, rent, ret, start.toString(), end.toString(),
+                        distanceKm, elapsed / 60, null, null, avgHr, hasRoute, "교체할 캡처 기록이 바뀌었습니다. 다시 찾아 주세요");
+            }
+            log.info("Strava 따릉이 교체 id={} strava={} {} {}m {}kcal", id, stravaId, title, distanceM, calories);
+        } else {
+            jdbc.update("""
+                    INSERT INTO activity_core
+                      (id, user_id, filename, name, start_time, end_time, total_distance, moving_time, elapsed_time,
+                       total_ascent, avg_speed, max_speed, avg_cadence, avg_heart_rate, max_heart_rate, calories,
+                       start_lat, start_lon, end_lat, end_lon, polyline, location_name, ride_type,
+                       strava_activity_id, strava_synced_at, strava_match_status)
+                    VALUES
+                      (:id, :userId, :filename, :name, :start, :end, :dist, :moving, :elapsed,
+                       :ascent, :avg, :max, :cad, :avgHr, :maxHr, :cal,
+                       :sLat, :sLon, :eLat, :eLon, :poly, :loc, :rideType,
+                       :sid, NOW(), 'MATCHED')
+                    """, p);
+            log.info("Strava 따릉이 저장 id={} strava={} {} {}m {}kcal", id, stravaId, title, distanceM, calories);
+        }
 
-        return new Ride("saved", id, stravaId, name, rent, ret, start.toString(), end.toString(),
-                distanceKm, elapsed / 60, calories, caloriesSource, avgHr, !polyline.isBlank(), stationNote(s, e, from, to));
+        return new Ride(captureId != null ? "replaced" : "saved", id, stravaId, name, rent, ret, start.toString(), end.toString(),
+                distanceKm, elapsed / 60, calories, caloriesSource, avgHr, !polyline.isBlank(),
+                joinNotes(captureId != null ? "캡처 기록을 Strava 데이터로 교체함" : null, stationNote(s, e, from, to)));
     }
 
     private static String stationNote(double[] s, double[] e,
@@ -247,6 +281,11 @@ public class DdareungiStravaService {
         if (s == null || e == null) return "GPS 위치가 없는 활동 (지도 표시 안 됨)";
         if (from.isEmpty() || to.isEmpty()) return "시작/끝 근처(" + (int) STATION_MAX_M + "m)에서 대여소를 못 찾음 → Strava 활동 이름 사용";
         return null;
+    }
+
+    private static String joinNotes(String a, String b) {
+        if (a == null) return b;
+        return b == null ? a : a + " / " + b;
     }
 
     private Long queryId(String sql, Map<String, ?> params) {

@@ -33,6 +33,8 @@ const STATUS_LABEL: Record<string, string> = {
     saved: "✅ 저장됨",
     duplicate: "⏭️ 이미 있음",
     fail: "❌ 실패",
+    replace: "🔁 캡처 기록 교체",
+    replaced: "✅ 교체됨",
 };
 
 interface Job {
@@ -90,7 +92,8 @@ const fmtTime = (s?: string) => (s ? s.replace("T", " ").slice(5, 16) : "-");
 
 // Strava 에서 "따릉이" 장비로 기록된 활동 가져오기
 interface StravaRide {
-    status: "saved" | "duplicate" | "preview" | "fail";
+    // replace = 캡처로 올린 같은 시간대 기록을 Strava 데이터로 교체할 예정, replaced = 교체함
+    status: "saved" | "replaced" | "duplicate" | "preview" | "replace" | "fail";
     activityId?: number;
     stravaId: number;
     name?: string;
@@ -136,7 +139,7 @@ function StravaSection({onSuccess}: {onSuccess: () => void}) {
         try {
             const r = await stravaImport(days, dryRun);
             setResult(r);
-            if (!dryRun && r.rides.some(x => x.status === "saved")) onSuccess();
+            if (!dryRun && r.rides.some(x => x.status === "saved" || x.status === "replaced")) onSuccess();
         } catch (e) {
             setError(`Strava 가져오기 실패: ${(e as Error).message}`);
         } finally {
@@ -144,7 +147,9 @@ function StravaSection({onSuccess}: {onSuccess: () => void}) {
         }
     };
 
-    const savable = result?.rides.some(r => r.status === "preview");
+    const newCount = result?.rides.filter(r => r.status === "preview").length ?? 0;
+    const replaceCount = result?.rides.filter(r => r.status === "replace").length ?? 0;
+    const savable = newCount + replaceCount > 0;
 
     return (
         <div style={{background: "#0f172a", borderRadius: 8, padding: 12, marginBottom: 14}}>
@@ -164,7 +169,7 @@ function StravaSection({onSuccess}: {onSuccess: () => void}) {
             </div>
             <p style={{color: "#64748b", fontSize: 11, margin: "6px 0 0"}}>
                 Strava 장비(Gear) 이름이 "따릉이"인 활동만 가져와요. 실제 GPS 경로·심박이 같이 들어오고,
-                같은 시간대 기록(캡처로 올린 것 포함)이 있으면 건너뜁니다.
+                같은 시간대에 캡처로 올린 따릉이 기록이 있으면 그 기록을 Strava 데이터로 교체해요.
             </p>
             {error && <p style={{color: "#f87171", fontSize: 12, margin: "8px 0 0"}}>{error}</p>}
             {result && (
@@ -198,7 +203,9 @@ function StravaSection({onSuccess}: {onSuccess: () => void}) {
                             marginTop: 8, width: "100%", padding: "8px 0", borderRadius: 8,
                             background: "#15803d", border: "none", color: "#f0fdf4", fontSize: 14, cursor: "pointer"
                         }}>
-                            {busy === "save" ? "저장 중…" : `${result.rides.filter(r => r.status === "preview").length}건 저장`}
+                            {busy === "save" ? "저장 중…"
+                                : [newCount > 0 && `${newCount}건 추가`, replaceCount > 0 && `${replaceCount}건 교체`]
+                                    .filter(Boolean).join(" · ")}
                         </button>
                     )}
                 </div>

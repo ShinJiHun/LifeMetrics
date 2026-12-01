@@ -81,7 +81,11 @@ public class DdareungiController {
             DdareungiStravaService.Result result = stravaService.importRecent(userId, Math.max(1, Math.min(days, 365)), dryRun);
             if (!dryRun) {
                 long saved = result.rides().stream().filter(r -> "saved".equals(r.status())).count();
-                if (saved > 0) slackNotifier.send("🚲 *따릉이 기록 " + saved + "건 추가 (Strava)*");
+                long replaced = result.rides().stream().filter(r -> "replaced".equals(r.status())).count();
+                if (saved + replaced > 0) {
+                    slackNotifier.send("🚲 *따릉이 기록 Strava 가져오기* 추가 " + saved + "건"
+                            + (replaced > 0 ? ", 캡처 기록 교체 " + replaced + "건" : ""));
+                }
             }
             return ResponseEntity.ok(result);
         } catch (StravaClient.StravaException e) {
