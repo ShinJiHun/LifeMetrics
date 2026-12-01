@@ -73,6 +73,10 @@ COMMON_TOOLS = [
     "Read", "Edit", "Write", "Glob", "Grep", "TodoWrite",
     "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
     "Bash(git add:*)", "Bash(git commit:*)", "Bash(git restore:*)", "Bash(git mv:*)", "Bash(git rm:*)",
+    # 다른 곳(맥·보안망 PC)에서 push 해 둔 커밋을 받아 이 작업 브랜치에 올릴 때. fetch 는 원격 ref 만 받고,
+    # cherry-pick 은 작업 브랜치에 커밋을 만들 뿐이라 push·브랜치 이동 금지(DISALLOWED_TOOLS)는 그대로 지켜진다.
+    # git branch 는 -D 삭제가 있어 열린 브랜치 확인(-r)만 연다
+    "Bash(git fetch:*)", "Bash(git cherry-pick:*)", "Bash(git branch -r:*)",
     "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)", "Bash(rg:*)",
     "Bash(find:*)", "Bash(sed -n:*)", "Bash(mkdir:*)", "Bash(sort:*)", "Bash(uniq:*)", "Bash(jq:*)",
     "Bash(cd:*)", "Bash(/mnt/200gb/devreq/bin/devdb.sh:*)",
