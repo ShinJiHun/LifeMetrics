@@ -353,7 +353,10 @@ public class AiAnalysisService {
 
         // ── 라이드 메타 데이터 ──
         boolean hasPower = Boolean.TRUE.equals(a.getHasPower());
-        double weightKg = zoneSettingService.getLatestWeight(userId);
+        // 그 라이딩을 탄 날 체중 (감량 중이라 최근 체중으로 나누면 예전 기록의 W/kg 가 부풀려짐)
+        double weightKg = RiderZoneSettingService.weightAt(zoneSettingService.weightHistory(userId),
+                a.getStartTime() == null ? null : a.getStartTime().toLocalDate(),
+                zoneSettingService.getLatestWeight(userId));
 
         double displayPower;
         String powerLabel;

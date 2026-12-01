@@ -13,6 +13,8 @@ export interface CurvePoint {
     date: string | null;
     name: string | null;
     recentWatts: number;
+    /** wkg 계산에 쓴 체중 (그 기록을 낸 날) */
+    weightKg?: number;
 }
 
 export interface TypeScore {

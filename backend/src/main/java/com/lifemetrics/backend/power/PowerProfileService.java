@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -123,8 +124,9 @@ public class PowerProfileService {
 
     // ── 프로필 ───────────────────────────────────────
 
+    /** wkg 는 그 기록을 낸 날의 체중(weightKg) 기준 */
     public record CurvePoint(int seconds, String label, int watts, double wkg, Long activityId, String date, String name,
-                             int recentWatts) {}
+                             int recentWatts, double weightKg) {}
 
     public record ZoneTime(String zone, String label, int fromW, Integer toW, long seconds, double pct) {}
 
@@ -147,11 +149,13 @@ public class PowerProfileService {
         LocalDate today = LocalDate.now(KST);
         List<RideStats> rides = rides(userId, today);
         double weight = zoneService.getLatestWeight(userId);
+        NavigableMap<LocalDate, Double> weights = zoneService.weightHistory(userId);
         RiderZoneSettingDto setting = zoneService.getEffective(userId);
         LocalDate recentFrom = today.minusDays(RECENT_DAYS);
 
         List<CurvePoint> curve = new ArrayList<>();
         int[] bestAll = new int[DURATIONS.length];
+        double[] bestWeight = new double[DURATIONS.length]; // 최고 기록을 낸 날 체중
         for (int d = 0; d < DURATIONS.length; d++) {
             RideStats bestRide = null;
             int recent = 0;
@@ -161,15 +165,18 @@ public class PowerProfileService {
             }
             int w = bestRide == null ? 0 : bestRide.best()[d];
             bestAll[d] = w;
+            bestWeight[d] = bestRide == null ? weight : RiderZoneSettingService.weightAt(weights, bestRide.date(), weight);
             if (w == 0) continue;
-            curve.add(new CurvePoint(DURATIONS[d], label(DURATIONS[d]), w, round2(w / weight),
-                    bestRide.activityId(), bestRide.date().toString(), bestRide.name(), recent));
+            curve.add(new CurvePoint(DURATIONS[d], label(DURATIONS[d]), w, round2(w / bestWeight[d]),
+                    bestRide.activityId(), bestRide.date().toString(), bestRide.name(), recent, round1(bestWeight[d])));
         }
         int best20 = bestAll[indexOf(1200)];
         int eFtp = (int) Math.round(best20 * 0.95);
         int recent20 = curve.stream().filter(c -> c.seconds() == 1200).mapToInt(CurvePoint::recentWatts).findFirst().orElse(0);
 
-        double[] wkg = {bestAll[indexOf(5)] / weight, bestAll[indexOf(60)] / weight, bestAll[indexOf(300)] / weight, eFtp / weight};
+        // 성향은 각 최고 기록을 낸 날 체중 기준 W/kg 로 판정 (감량 전후 기록이 섞여도 그때 몸 기준)
+        double[] wkg = {bestAll[indexOf(5)] / bestWeight[indexOf(5)], bestAll[indexOf(60)] / bestWeight[indexOf(60)],
+                bestAll[indexOf(300)] / bestWeight[indexOf(300)], eFtp / bestWeight[indexOf(1200)]};
         RiderTypeClassifier.Result type = RiderTypeClassifier.classify(wkg);
 
         int ftp = setting.getFtp();
@@ -301,11 +308,11 @@ public class PowerProfileService {
         Profile p = profile(userId);
         if (p.rideCount() == 0) return List.of();
         List<String> l = new ArrayList<>();
-        l.add("파워미터 사용 " + p.meterSince() + "~, 집계 라이딩 " + p.rideCount() + "회 " + p.totalHours() + "시간 " + p.totalKm() + "km, 체중 " + p.weightKg() + "kg 기준");
+        l.add("파워미터 사용 " + p.meterSince() + "~, 집계 라이딩 " + p.rideCount() + "회 " + p.totalHours() + "시간 " + p.totalKm() + "km, 현재 체중 " + p.weightKg() + "kg (W/kg 는 기록한 날 체중 기준)");
         StringBuilder c = new StringBuilder("최고 평균 파워(전체 / 최근 " + RECENT_DAYS + "일): ");
         List<String> parts = new ArrayList<>();
         for (CurvePoint cp : p.curve()) {
-            parts.add(cp.label() + " " + cp.watts() + "W(" + cp.wkg() + "W/kg) / " + cp.recentWatts() + "W");
+            parts.add(cp.label() + " " + cp.watts() + "W(" + cp.wkg() + "W/kg@" + cp.weightKg() + "kg) / " + cp.recentWatts() + "W");
         }
         l.add(c.append(String.join(", ", parts)).toString());
         l.add("추정 FTP(20분×0.95) " + p.estimatedFtp() + "W, 최근 " + RECENT_DAYS + "일 " + p.recentEstimatedFtp() + "W, 설정 FTP " + p.ftpSetting() + "W");
