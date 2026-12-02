@@ -165,6 +165,32 @@ export async function archiveRideGoal(userId = 1): Promise<void> {
     if (!res.ok) throw new Error("목표를 내리지 못했습니다.");
 }
 
+/** 과거 파워미터 라이딩 (목표 화면 오른쪽 비교 패널) */
+export interface PastRide {
+    activityId: number;
+    date: string;
+    name: string | null;
+    km: number;
+    hours: number;
+    np: number;
+    best5m: number | null;
+    best20m: number | null;
+    /** 20분 최고 × 0.95 (20분 이상 탄 경우만) */
+    estFtp: number | null;
+    /** 그날 체중 */
+    weightKg: number;
+    /** estFtp / 그날 체중 */
+    wkg: number | null;
+    avgCadence: number | null;
+    avgHr: number | null;
+}
+
+export async function fetchPastRides(userId = 1): Promise<PastRide[]> {
+    const res = await fetch(`/api/ride/goal/rides?userId=${userId}`);
+    if (!res.ok) throw new Error("과거 라이딩을 불러오지 못했습니다.");
+    return res.json();
+}
+
 export interface AiRecommendation {
     focus: Focus;
     weeks: number;

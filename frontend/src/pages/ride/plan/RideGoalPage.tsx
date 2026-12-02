@@ -4,6 +4,7 @@ import {
     archiveRideGoal, fetchAiRecommendation, fetchRideGoal, fetchRideSuggestion, saveRideGoal,
     type AiRecommendation, type Focus, type RideGoalView, type RideSuggestion,
 } from "@/api/rideGoal";
+import RideComparePanel, { type CompareTargets } from "./RideComparePanel";
 
 import "@/styles/global.css";
 import "@/styles/power-profile.css";
@@ -151,8 +152,19 @@ export default function RideGoalPage() {
         await load();
     };
 
+    // 오른쪽 비교 패널의 기준: 목표를 정하는 중이면 입력값, 아니면 진행 중 목표
+    const num = (s: string) => (s && Number(s) > 0 ? Number(s) : null);
+    const compareTargets: CompareTargets = editing || !g
+        ? { label: g ? "입력 중인 새 목표" : "입력 중인 목표", ftp: num(targetFtp), weight: num(targetWeight), cadence: num(targetCadence) }
+        : {
+            label: "진행 중 목표", ftp: g.targetFtp, weight: g.targetWeight, cadence: g.targetCadence,
+            plan: { startDate: g.startDate, targetDate: g.targetDate, startFtp: g.startFtp, targetFtp: g.targetFtp },
+        };
+
     return (
-        <div className="pp-page">
+        <div className="pp-page rg-page">
+          <div className="rg-layout">
+          <div className="rg-main">
             <h1>라이딩 목표</h1>
             <div className="pp-subtitle">
                 지금 파워·케이던스·신체 정보로 훈련 목표를 정합니다. 강도표는 <b>지금 FTP</b> 기준입니다.
@@ -371,6 +383,11 @@ export default function RideGoalPage() {
             <div className="pp-notes">
                 나머지 요일은 쉬거나 30~60분 회복 주행. 4주마다 한 주는 시간을 60% 로 줄여 회복하고, 회복 주 끝에 20분 테스트로 FTP 를 다시 잽니다.
             </div>
+          </div>
+          <aside className="rg-side">
+            <RideComparePanel targets={compareTargets} />
+          </aside>
+          </div>
         </div>
     );
 }

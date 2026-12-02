@@ -58,3 +58,41 @@
 @media (max-width: 720px) {
     .rg-ai-row { flex-direction: column; }
 }
+
+/* 오른쪽: 과거 기록 vs 목표 (넓은 화면에서만 옆에, 좁으면 맨 아래) */
+.rg-page { max-width: none; }
+.rg-layout { display: grid; grid-template-columns: minmax(0, 936px) 340px; gap: 28px; align-items: start; }
+.rg-main { min-width: 0; }
+.rg-side { position: sticky; top: 16px; }
+@media (max-width: 1400px) {
+    .rg-layout { grid-template-columns: minmax(0, 936px); }
+    .rg-side { position: static; }
+}
+.rg-cmp { border: 1px solid #e5e7eb; border-radius: 12px; background: #f8fafc; padding: 16px 18px; }
+.rg-cmp-title { font-size: 15px; font-weight: 700; color: #1e293b; }
+.rg-cmp-sub { font-size: 12px; margin: 2px 0 12px; }
+.rg-cmp-nav { display: flex; gap: 6px; align-items: center; }
+.rg-cmp-nav select { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #fff; }
+.rg-cmp-nav .rg-btn { padding: 6px 10px; }
+.rg-cmp-ride { margin: 12px 0 10px; padding: 10px 12px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; font-size: 13px; line-height: 1.6; }
+.rg-cmp-ride a { color: #1e293b; text-decoration: none; }
+.rg-cmp-ride a:hover { text-decoration: underline; }
+.rg-cmp-ride b { color: inherit; }
+.rg-cmp-rows { display: flex; flex-direction: column; gap: 8px; }
+.rg-cmp-row { background: #fff; border: 1px solid #e5e7eb; border-left: 4px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.rg-cmp-row.good { border-left-color: #22c55e; }
+.rg-cmp-row.near { border-left-color: #f59e0b; }
+.rg-cmp-row.bad { border-left-color: #ef4444; }
+.rg-cmp-label { font-size: 12px; color: #64748b; }
+.rg-cmp-vals b { font-size: 16px; color: #1e293b; }
+.rg-cmp-diff { font-size: 12px; font-weight: 600; margin-top: 2px; }
+.rg-cmp-row.good .rg-cmp-diff { color: #16a34a; }
+.rg-cmp-row.near .rg-cmp-diff { color: #d97706; }
+.rg-cmp-row.bad .rg-cmp-diff { color: #dc2626; }
+.rg-cmp-bar { position: relative; height: 6px; background: #e2e8f0; border-radius: 3px; margin-top: 6px; }
+.rg-cmp-bar > div { height: 100%; border-radius: 3px; background: #94a3b8; }
+.rg-cmp-row.good .rg-cmp-bar > div { background: #4ade80; }
+.rg-cmp-row.near .rg-cmp-bar > div { background: #fbbf24; }
+.rg-cmp-row.bad .rg-cmp-bar > div { background: #f87171; }
+.rg-cmp-bar > i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #1e293b; }
+.rg-cmp-foot { font-size: 11px; margin-top: 10px; }

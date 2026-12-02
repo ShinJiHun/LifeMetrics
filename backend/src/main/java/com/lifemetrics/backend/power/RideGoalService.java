@@ -322,6 +322,55 @@ public class RideGoalService {
                 g.getStartCadence(), c.avgCadence(), g.getTargetCadence(), ms);
     }
 
+    // ── 과거 라이딩 vs 목표 ─────────────────────────
+
+    static final int PAST_RIDE_LIMIT = 300;
+
+    /**
+     * 목표 화면 오른쪽 "과거 기록과 비교" 용 라이딩 목록 (파워미터 기록, 최신순).
+     * 목표치와의 차이는 화면에서 계산한다(저장 전 입력값과도 비교할 수 있게).
+     *
+     * @param estFtp 그 라이딩 20분 최고 × 0.95 (20분 이상 탄 경우만, 아니면 null)
+     * @param weightKg 그날 체중, wkg = estFtp / 그날 체중
+     */
+    public record PastRide(long activityId, LocalDate date, String name, double km, double hours, int np,
+                           Integer best5m, Integer best20m, Integer estFtp, double weightKg, Double wkg,
+                           Integer avgCadence, Integer avgHr) {}
+
+    public List<PastRide> pastRides(long userId) {
+        List<PowerProfileService.RideStats> rides = new ArrayList<>(powerService.rides(userId, LocalDate.now(KST)));
+        rides.sort((a, b) -> b.date().compareTo(a.date()) != 0 ? b.date().compareTo(a.date())
+                : Long.compare(b.activityId(), a.activityId()));
+        if (rides.size() > PAST_RIDE_LIMIT) rides = rides.subList(0, PAST_RIDE_LIMIT);
+        if (rides.isEmpty()) return List.of();
+
+        var weights = zoneService.weightHistory(userId);
+        double fallbackWeight = zoneService.getLatestWeight(userId);
+        Map<Long, Integer[]> cadHr = new java.util.HashMap<>();
+        jdbc.query("SELECT id, avg_cadence, avg_heart_rate FROM activity_core WHERE id IN (:ids)",
+                Map.of("ids", rides.stream().map(PowerProfileService.RideStats::activityId).toList()),
+                rs -> {
+                    Double cad = (Double) rs.getObject(2, Double.class);
+                    Double hr = (Double) rs.getObject(3, Double.class);
+                    cadHr.put(rs.getLong(1), new Integer[]{
+                            cad == null || cad <= 0 ? null : (int) Math.round(cad),
+                            hr == null || hr <= 0 ? null : (int) Math.round(hr)});
+                });
+
+        int i5 = PowerProfileService.indexOf(300), i20 = PowerProfileService.indexOf(1200);
+        List<PastRide> out = new ArrayList<>();
+        for (PowerProfileService.RideStats r : rides) {
+            double w = RiderZoneSettingService.weightAt(weights, r.date(), fallbackWeight);
+            Integer b5 = r.best()[i5] > 0 ? r.best()[i5] : null;
+            Integer b20 = r.best()[i20] > 0 ? r.best()[i20] : null;
+            Integer est = b20 == null ? null : (int) Math.round(b20 * 0.95);
+            Integer[] ch = cadHr.getOrDefault(r.activityId(), new Integer[]{null, null});
+            out.add(new PastRide(r.activityId(), r.date(), r.name(), round1(r.km()), round1(r.seconds() / 3600.0),
+                    r.np(), b5, b20, est, round1(w), est == null ? null : round2(est / w), ch[0], ch[1]));
+        }
+        return out;
+    }
+
     // ── 저장 ───────────────────────────────────────
 
     @Transactional

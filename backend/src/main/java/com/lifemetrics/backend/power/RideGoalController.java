@@ -22,6 +22,12 @@ public class RideGoalController {
         return service.view(userId);
     }
 
+    /** 과거 파워미터 라이딩 목록 (최신순) — 목표치와 하나씩 비교하는 패널용 */
+    @GetMapping("/rides")
+    public java.util.List<RideGoalService.PastRide> rides(@RequestParam(defaultValue = "1") long userId) {
+        return service.pastRides(userId);
+    }
+
     /** 초점·기간·주당 시간을 바꿨을 때 제안만 다시 계산 */
     @GetMapping("/suggestion")
     public RideGoalService.Suggestion suggestion(@RequestParam(defaultValue = "1") long userId,
