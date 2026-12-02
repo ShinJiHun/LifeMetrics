@@ -278,6 +278,7 @@ const ATHLETE_MENU: { label: string; sections: MenuSection[] }[] = [
         label: "📚 참고",
         sections: [
             {key: "glossary", label: "📖 용어 사전", to: "/guide/glossary"},
+            {key: "glossary-quiz", label: "🧩 용어 퀴즈", to: "/guide/glossary-quiz", adminOnly: true},
         ],
     },
 ];

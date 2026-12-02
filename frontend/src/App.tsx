@@ -26,6 +26,7 @@ import ExerciseHistoryPage from "@/pages/ride/health/ExerciseHistoryPage";
 import CardioPage from "@/pages/ride/health/CardioPage";
 import RidingRecordPage from "@/pages/ride/riding/RidingRecordPage";
 import GlossaryPage from "@/pages/ride/guide/GlossaryPage";
+import GlossaryQuizPage from "@/pages/ride/guide/GlossaryQuizPage";
 import RidingMapPage from "@/pages/ride/riding/RidingMapPage";
 import RandonneuringRecordPage from "@/pages/ride/riding/RandonneuringRecordPage";
 import BrevePlanPage from "@/pages/ride/plan/BrevePlanPage";
@@ -95,6 +96,7 @@ export default function App() {
                 <Route path="/plan/touring" element={<div style={{ padding: 24 }}>🏕️ 투어링 계획 (준비중)</div>} />
                 <Route path="/plan/body-goal" element={<BodyGoalPage />} />
                 <Route path="/guide/glossary" element={<GlossaryPage />} />
+                <Route path="/guide/glossary-quiz" element={<RequireAdmin><GlossaryQuizPage /></RequireAdmin>} />
                 <Route path="/plan/fitting" element={<FittingDataPage />} />
                 <Route path="/plan/gear" element={<GearPlanPage />} />
                 <Route path="/records/riding/:id" element={<ActivityDetailPage />} />
