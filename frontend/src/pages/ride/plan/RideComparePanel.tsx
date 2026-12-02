@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchPastRides, type PastRide } from "@/api/rideGoal";
+import { fetchPastRides, fetchRideReview, type PastRide, type RideReview } from "@/api/rideGoal";
+import GlossaryText from "@/components/glossary/GlossaryText";
 
 // 라이딩 목표 화면 오른쪽: 과거 라이딩을 하나씩 넘겨 보며 목표치와 얼마나 차이 나는지 보여준다.
 // 목표치는 진행 중 목표(또는 지금 입력 중인 값)를 화면에서 받아 비교한다.
@@ -145,7 +146,7 @@ export default function RideComparePanel({ targets }: { targets: CompareTargets 
                     <div className="rg-cmp-rows">
                         {rows.map((r) => (
                             <div key={r.label} className={`rg-cmp-row ${r.tone}`} title={r.hint}>
-                                <div className="rg-cmp-label">{r.label}</div>
+                                <div className="rg-cmp-label"><GlossaryText>{r.label}</GlossaryText></div>
                                 <div className="rg-cmp-vals">
                                     <b>{r.value}</b> <span className="pp-muted">/ 목표 {r.target}</span>
                                 </div>
@@ -160,8 +161,90 @@ export default function RideComparePanel({ targets }: { targets: CompareTargets 
                         ))}
                     </div>
                     <div className="pp-muted rg-cmp-foot">막대의 세로선이 목표(100%)예요. 초록 = 목표 달성, 노랑 = 근접, 빨강 = 부족.</div>
+
+                    <ReviewBox ride={ride} targets={targets} />
                 </>
             )}
         </section>
+    );
+}
+
+const VERDICT_LABEL: Record<string, string> = { good: "충분", near: "근접", short: "부족", na: "판단 불가" };
+const VERDICT_TONE: Record<string, Row["tone"]> = { good: "good", near: "near", short: "bad", na: "none" };
+
+/** 이 라이딩 AI 분석 — 라이딩·목표별로 결과를 기억해 두고 넘겨 볼 때 다시 부르지 않는다 */
+function ReviewBox({ ride, targets }: { ride: PastRide; targets: CompareTargets }) {
+    const [reviews, setReviews] = useState<Record<string, RideReview>>({});
+    const [loading, setLoading] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const key = `${ride.activityId}|${targets.ftp}|${targets.weight}|${targets.cadence}`;
+    const review = reviews[key];
+    useEffect(() => { setError(null); }, [key]);
+
+    const run = async (fresh: boolean) => {
+        setLoading(key);
+        setError(null);
+        try {
+            const r = await fetchRideReview(ride.activityId, {
+                label: targets.label, ftp: targets.ftp, weight: targets.weight, cadence: targets.cadence,
+                startDate: targets.plan?.startDate, targetDate: targets.plan?.targetDate, startFtp: targets.plan?.startFtp,
+            }, fresh);
+            setReviews((m) => ({ ...m, [key]: r }));
+        } catch (e) {
+            setError((e as Error).message);
+        } finally {
+            setLoading(null);
+        }
+    };
+
+    return (
+        <div className="rg-review">
+            {!review && (
+                <button className="rg-btn" style={{ width: "100%" }} disabled={!!loading || !targets.ftp} onClick={() => run(false)}>
+                    {loading === key ? "AI 가 분석 중… (20~40초)" : "🤖 이 라이딩 AI 분석 — 목표 대비 뭐가 부족했나"}
+                </button>
+            )}
+            {!targets.ftp && <div className="pp-muted" style={{ fontSize: 12 }}>목표 FTP 가 있어야 분석할 수 있어요.</div>}
+            {error && <div className="rg-warn" style={{ fontSize: 12, marginTop: 6 }}>{error}</div>}
+
+            {review && (
+                <div className="rg-review-body">
+                    <div className="rg-review-type">🤖 {review.rideType}</div>
+                    <div className="rg-review-summary"><GlossaryText>{review.summary}</GlossaryText></div>
+
+                    {review.metrics.map((m) => (
+                        <details key={m.metric} className={`rg-review-metric ${VERDICT_TONE[m.verdict] ?? "none"}`} open={m.verdict === "short"}>
+                            <summary>
+                                <span className="rg-review-name">{m.metric}</span>
+                                <span className="rg-review-verdict">{VERDICT_LABEL[m.verdict] ?? m.verdict}</span>
+                                {m.gap && <span className="rg-review-gap">{m.gap}</span>}
+                            </summary>
+                            {m.meaning && <p><b>뜻</b> <GlossaryText>{m.meaning}</GlossaryText></p>}
+                            {m.reason && <p><b>이번 라이딩</b> <GlossaryText>{m.reason}</GlossaryText></p>}
+                            {m.tip && <p><b>다음엔</b> <GlossaryText>{m.tip}</GlossaryText></p>}
+                        </details>
+                    ))}
+
+                    {review.takeaways.length > 0 && (
+                        <ul className="rg-reasons">
+                            {review.takeaways.map((t) => <li key={t}><GlossaryText>{t}</GlossaryText></li>)}
+                        </ul>
+                    )}
+                    {review.studyTerms.length > 0 && (
+                        <div className="rg-review-study">
+                            📚 공부할 용어:{" "}
+                            {review.studyTerms.map((t, i) => (
+                                <span key={t}>{i > 0 && " · "}<GlossaryText>{t}</GlossaryText></span>
+                            ))}
+                            {" "}— <Link to="/guide/glossary">용어 사전</Link>
+                        </div>
+                    )}
+                    <button className="rg-btn rg-btn-ghost" style={{ marginTop: 8 }} disabled={!!loading} onClick={() => run(true)}>
+                        {loading === key ? "다시 분석 중…" : "다시 분석"}
+                    </button>
+                </div>
+            )}
+        </div>
     );
 }
