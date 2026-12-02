@@ -201,14 +201,17 @@ public class PensionController {
     public ResponseEntity<?> syncLatest() {
         try {
             log.info("🎰 Starting manual pension lottery sync...");
-            pensionSyncService.syncAll();
-            
+            PensionSyncService.SyncResult result = pensionSyncService.syncAll();
+
             Optional<PensionNumber> latest = pensionRepository.findLatestRound();
             long totalRounds = pensionRepository.count();
 
             Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
+            response.put("success", result.stillMissing().isEmpty());
             response.put("message", "Pension lottery sync completed");
+            response.put("expectedLatestRound", result.expectedLatestRound());
+            response.put("saved", result.saved());
+            response.put("stillMissing", result.stillMissing());
             response.put("latestRound", latest.map(PensionNumber::getRoundNumber).orElse(0));
             response.put("totalRounds", totalRounds);
             return ResponseEntity.ok(response);
@@ -224,7 +227,7 @@ public class PensionController {
     /**
      * 과거 모든 회차 백필 (관리자용)
      * POST /api/pension/backfill
-     * 1회부터 최신까지 모든 데이터 수집 (오래 걸림)
+     * 1회부터 지금 나와 있어야 할 회차까지 DB 에 없는 회차만 수집 (결과는 서버 로그)
      * (AdminWriteFilter에 의해 자동으로 관리자 전용)
      */
     @PostMapping("/backfill")

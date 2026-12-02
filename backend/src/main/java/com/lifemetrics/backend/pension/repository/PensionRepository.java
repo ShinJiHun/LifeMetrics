@@ -18,6 +18,10 @@ public interface PensionRepository extends JpaRepository<PensionNumber, Long> {
     // 회차번호로 조회
     Optional<PensionNumber> findByRoundNumber(Integer roundNumber);
 
+    /** 저장된 회차 번호 전부 (빈 회차 찾기용). */
+    @Query("SELECT p.roundNumber FROM PensionNumber p")
+    java.util.Set<Integer> findAllRoundNumbers();
+
     // 최신 회차 조회
     @Query("SELECT p FROM PensionNumber p ORDER BY p.roundNumber DESC LIMIT 1")
     Optional<PensionNumber> findLatestRound();
