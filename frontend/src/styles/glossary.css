@@ -180,6 +180,7 @@
 .quiz-meta { font-size: 12px; color: #64748b; display: flex; gap: 10px; align-items: center; }
 .quiz-link { background: none; border: none; color: #2563eb; font-size: 12px; cursor: pointer; padding: 0; }
 .quiz-term { font-size: 30px; font-weight: 800; color: #0f172a; margin: 6px 0 10px; }
+.quiz-basis { font-size: 13px; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; }
 .quiz-hint { font-size: 13px; color: #475569; background: #eef2ff; border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; }
 .quiz-answer { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; line-height: 1.6; resize: vertical; font-family: inherit; }
 .quiz-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }

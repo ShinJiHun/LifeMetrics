@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
+import MenuGroup from "@/components/common/MenuGroup";
 import type { Persona } from "@/types/content";
 import { categoriesOf, subMenusOf, useContent } from "@/lib/contentStore";
 import { useAdmin } from "@/lib/admin";
@@ -35,6 +36,7 @@ export default function PersonaContentMenu({
 }) {
     const data = useContent();
     const { isAdmin } = useAdmin();
+    const { pathname } = useLocation();
     const categories = categoriesOf(data, persona);
     const base = `/${persona}`;
     const tools: Record<string, ToolLink> = persona === "human" && isAdmin ? HUMAN_TOOLS : {};
@@ -43,88 +45,84 @@ export default function PersonaContentMenu({
         .filter(([cat]) => !catNames.has(cat))
         .map(([, t]) => t);
 
+    const col = { display: "flex", flexDirection: "column" as const, gap: 2 };
+
+    // 대메뉴: 소개·업무(개발자) / 복권(복권) / 콘텐츠·관리(그 외). 지금 페이지가 들어 있는 묶음은 자동으로 펼친다.
     return (
         <>
-            {/* 상단 관리/도구 링크 */}
-            <nav style={{ display: "flex", flexDirection: "column", gap: 2, marginBottom: 18 }}>
+            <nav style={{ ...col, marginBottom: 10 }}>
                 <NavLink to={base} end style={linkRoot(accent)}>
                     🏠 홈
                 </NavLink>
-                {persona === "developer" ? (
-                    <>
-                        <NavLink to="/persona/developer/overview" style={linkRoot(accent)}>
-                            🙋 자기소개
-                        </NavLink>
-                        <NavLink to="/persona/developer/career" style={linkRoot(accent)}>
-                            💼 경력
-                        </NavLink>
-                        <NavLink to="/persona/developer/education" style={linkRoot(accent)}>
-                            🎓 학력
-                        </NavLink>
-                        <NavLink to="/persona/developer/career-detail" style={linkRoot(accent)}>
-                            📄 경력기술서
-                        </NavLink>
-                        <NavLink to="/persona/developer/projects" style={linkRoot(accent)}>
-                            🚀 프로젝트
-                        </NavLink>
-                        <NavLink to="/persona/developer/contact" style={linkRoot(accent)}>
-                            ✉️ 연락처
-                        </NavLink>
-                        {/* 본인 전용 — 지금 하는 일의 일일·주간보고 (포트폴리오 방문자에게는 안 보임) */}
-                        {isAdmin && (
-                            <>
-                                <NavLink to="/persona/developer/worklog" end style={linkRoot(accent)}>
-                                    🗂 업무 일지
-                                </NavLink>
-                                <NavLink to="/persona/developer/worklog/upload" style={linkRoot(accent)}>
-                                    📤 보고 JSON 업로드
-                                </NavLink>
-                            </>
-                        )}
-                    </>
-                ) : persona === "lottery" ? (
-                    <>
-                        <LotteryCategory accent={accent} />
-                        <PensionCategory accent={accent} />
-                    </>
-                ) : (
-                    <>
-                        {/* 본인 전용 — 토스증권 계좌·거래내역 */}
-                        {persona === "stock" && isAdmin && (
-                            <NavLink to="/stock/toss" style={linkRoot(accent)}>
-                                💹 토스증권 계좌
-                            </NavLink>
-                        )}
-                        <NavLink to={`${base}/manage`} style={linkRoot(accent)}>
-                            ✏️ 메뉴·글 관리
-                        </NavLink>
-                    </>
-                )}
             </nav>
 
-            {persona === "developer" || persona === "lottery" ? null : categories.length === 0 ? (
-                <div style={{ fontSize: 13, color: "#9aa0b2", padding: "8px 14px", lineHeight: 1.7 }}>
-                    아직 메뉴가 없어요.
-                    <br />
-                    <NavLink to={`${base}/manage`} style={{ color: accent }}>
-                        메뉴 만들기 →
-                    </NavLink>
-                </div>
+            {persona === "developer" ? (
+                <>
+                    <MenuGroup id="developer.intro" label="🙋 소개" first
+                               active={pathname.startsWith("/persona/developer/") && !pathname.startsWith("/persona/developer/worklog")}>
+                        <nav style={col}>
+                            <NavLink to="/persona/developer/overview" style={linkRoot(accent)}>🙋 자기소개</NavLink>
+                            <NavLink to="/persona/developer/career" style={linkRoot(accent)}>💼 경력</NavLink>
+                            <NavLink to="/persona/developer/education" style={linkRoot(accent)}>🎓 학력</NavLink>
+                            <NavLink to="/persona/developer/career-detail" style={linkRoot(accent)}>📄 경력기술서</NavLink>
+                            <NavLink to="/persona/developer/projects" style={linkRoot(accent)}>🚀 프로젝트</NavLink>
+                            <NavLink to="/persona/developer/contact" style={linkRoot(accent)}>✉️ 연락처</NavLink>
+                        </nav>
+                    </MenuGroup>
+                    {/* 본인 전용 — 지금 하는 일의 일일·주간보고 (포트폴리오 방문자에게는 안 보임) */}
+                    {isAdmin && (
+                        <MenuGroup id="developer.work" label="🗂 업무" active={pathname.startsWith("/persona/developer/worklog")}>
+                            <nav style={col}>
+                                <NavLink to="/persona/developer/worklog" end style={linkRoot(accent)}>🗂 업무 일지</NavLink>
+                                <NavLink to="/persona/developer/worklog/upload" style={linkRoot(accent)}>📤 보고 JSON 업로드</NavLink>
+                            </nav>
+                        </MenuGroup>
+                    )}
+                </>
+            ) : persona === "lottery" ? (
+                <MenuGroup id="lottery.games" label="🎰 복권" first active={pathname.startsWith("/lottery/")}>
+                    <LotteryCategory accent={accent} />
+                    <PensionCategory accent={accent} />
+                </MenuGroup>
             ) : (
-                categories.map((cat) => (
-                    <CategoryBlock
-                        key={cat.id}
-                        categoryId={cat.id}
-                        name={cat.name}
-                        accent={accent}
-                        base={base}
-                        data={data}
-                        tool={tools[cat.name]}
-                    />
-                ))
+                <>
+                    <MenuGroup id={`${persona}.content`} label="📚 콘텐츠" first active={pathname.startsWith(`${base}/sub/`)}>
+                        {categories.length === 0 ? (
+                            <div style={{ fontSize: 13, color: "#9aa0b2", padding: "8px 14px", lineHeight: 1.7 }}>
+                                아직 메뉴가 없어요.
+                                <br />
+                                <NavLink to={`${base}/manage`} style={{ color: accent }}>
+                                    메뉴 만들기 →
+                                </NavLink>
+                            </div>
+                        ) : (
+                            categories.map((cat) => (
+                                <CategoryBlock
+                                    key={cat.id}
+                                    categoryId={cat.id}
+                                    name={cat.name}
+                                    accent={accent}
+                                    base={base}
+                                    data={data}
+                                    tool={tools[cat.name]}
+                                />
+                            ))
+                        )}
+                    </MenuGroup>
+                    <MenuGroup id={`${persona}.manage`} label="🛠 관리"
+                               active={pathname.startsWith(`${base}/manage`) || pathname.startsWith("/stock/toss")
+                                   || orphanTools.some((t) => pathname.startsWith(t.to))}>
+                        <nav style={col}>
+                            {/* 본인 전용 — 토스증권 계좌·거래내역 */}
+                            {persona === "stock" && isAdmin && (
+                                <NavLink to="/stock/toss" style={linkRoot(accent)}>💹 토스증권 계좌</NavLink>
+                            )}
+                            <NavLink to={`${base}/manage`} style={linkRoot(accent)}>✏️ 메뉴·글 관리</NavLink>
+                        </nav>
+                        {orphanTools.length > 0 && <ToolsBlock tools={orphanTools} accent={accent} />}
+                    </MenuGroup>
+                </>
             )}
-
-            {orphanTools.length > 0 && <ToolsBlock tools={orphanTools} accent={accent} />}
         </>
     );
 }

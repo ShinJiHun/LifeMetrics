@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { PERSONA_META, resolvePersonaFromPath } from "@/lib/persona";
 import PersonaContentMenu from "@/components/common/PersonaContentMenu";
+import MenuGroup from "@/components/common/MenuGroup";
 import { useAdmin } from "@/lib/admin";
 import { useDevRequestsEnabled } from "@/api/devRequests";
 
@@ -68,8 +69,13 @@ export default function SideBar({ open = false }: { open?: boolean }) {
                     <PersonaContentMenu persona={persona} accent={meta.accent} />
                 )}
 
-                {persona === "human" && isAdmin && <HumanHandlerMenu accent={meta.accent} />}
-                {persona === "human" && isAdmin && <HumanLottoMenu accent={meta.accent} />}
+                {persona === "human" && isAdmin && (
+                    <MenuGroup id="human.life" label="💼 생활"
+                               active={pathname.startsWith("/human/handler-") || pathname.startsWith("/lottery/lotto")}>
+                        <HumanHandlerMenu accent={meta.accent} />
+                        <HumanLottoMenu accent={meta.accent} />
+                    </MenuGroup>
+                )}
 
                 {isAdmin && devRequestsEnabled && (
                     <div style={{ marginTop: 24, borderTop: "1px solid #f0f1f4", paddingTop: 12 }}>
@@ -161,7 +167,7 @@ function ToggleTitle({ open, onToggle, label }: { open: boolean; onToggle: () =>
 function HumanHandlerMenu({ accent }: { accent: string }) {
     const [open, setOpen] = useState(true);
     return (
-        <div style={{ marginTop: 24 }}>
+        <div>
             <ToggleTitle open={open} onToggle={() => setOpen((v) => !v)} label="💼 핸들러" />
             {open && (
             <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -180,7 +186,7 @@ function HumanHandlerMenu({ accent }: { accent: string }) {
 function HumanLottoMenu({ accent }: { accent: string }) {
     const [open, setOpen] = useState(true);
     return (
-        <div style={{ marginTop: 24 }}>
+        <div>
             <ToggleTitle open={open} onToggle={() => setOpen((v) => !v)} label="🎱 로또" />
             {open && (
             <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -317,14 +323,6 @@ function sectionHeaderStyle(open: boolean) {
     };
 }
 
-const groupLabelStyle = {
-    padding: "6px 14px",
-    fontSize: 12,
-    fontWeight: 700,
-    color: "#9aa0b2",
-    letterSpacing: 0.5,
-};
-
 function AthleteMenu({ accent }: { accent: string }) {
     const { isAdmin } = useAdmin();
     const { pathname } = useLocation();
@@ -339,11 +337,13 @@ function AthleteMenu({ accent }: { accent: string }) {
 
     const toggle = (key: string) => setOpenSection((prev) => (prev === key ? null : key));
 
+    const current = sectionForPath(pathname);
+
     return (
         <>
             {ATHLETE_MENU.map((group, gi) => (
-                <div key={group.label} style={{ marginTop: gi > 0 ? 20 : 0 }}>
-                    <div style={groupLabelStyle}>{group.label}</div>
+                <MenuGroup key={group.label} id={`athlete.${gi}`} label={group.label} first={gi === 0}
+                           active={group.sections.some((s) => s.key === current)}>
                     {group.sections
                         .filter((sec) => !sec.adminOnly || isAdmin)
                         .map((sec) =>
@@ -384,7 +384,7 @@ function AthleteMenu({ accent }: { accent: string }) {
                                 </div>
                             )
                         )}
-                </div>
+                </MenuGroup>
             ))}
         </>
     );

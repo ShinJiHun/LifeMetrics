@@ -16,7 +16,11 @@ export interface GlossaryEntry {
     short: string;
     /** 사전 화면에서만 보이는 추가 설명 */
     detail?: string;
+    /** 퀴즈에서 문제와 함께 보여줄 기준 (예: Z1~Z7 은 파워존 기준) */
+    quizBasis?: string;
 }
+
+const ZONE_BASIS = "파워존 기준 — FTP 대비 몇 % 구간인지와 어떤 강도인지 적어 보세요";
 
 export const GLOSSARY_CATEGORIES: GlossaryCategory[] = [
     "훈련 지표", "파워·심박 존", "훈련 종류", "라이딩", "몸·영양", "장비·피팅", "이벤트",
@@ -115,13 +119,42 @@ export const CYCLING_GLOSSARY: GlossaryEntry[] = [
         term: "심박존", aliases: ["심박 존"], category: "파워·심박 존",
         short: "LTHR(또는 최대심박) 대비 비율로 강도를 5단계 안팎으로 나눈 구간. 파워미터가 없을 때 쓴다.",
     },
-    {term: "Z1", category: "파워·심박 존", short: "회복 구간. FTP의 55% 미만. 대화가 아주 편한 강도."},
-    {term: "Z2", category: "파워·심박 존", short: "지구력 구간. FTP의 56~75%. 장거리·기초 체력의 핵심 강도."},
-    {term: "Z3", category: "파워·심박 존", short: "템포 구간. FTP의 76~90%. 대화가 짧게 끊기는 정도."},
-    {term: "Z4", category: "파워·심박 존", short: "역치 구간. FTP의 91~105%. 10~60분 버틸 수 있는 강도."},
-    {term: "Z5", category: "파워·심박 존", short: "VO2max 구간. FTP의 106~120%. 3~8분 인터벌에 쓴다."},
-    {term: "Z6", category: "파워·심박 존", short: "무산소 구간. FTP의 121~150%. 30초~2분 고강도."},
-    {term: "Z7", category: "파워·심박 존", short: "신경근 구간. FTP의 150% 이상. 몇 초 짜리 전력 스프린트."},
+    // Z1~Z7 은 이 앱에서 파워존(Coggan, FTP 대비) 기준. 심박으로 보면 어디쯤인지는 detail 에 적는다.
+    {
+        term: "Z1", category: "파워·심박 존", quizBasis: ZONE_BASIS,
+        short: "[파워 기준] 회복 구간. FTP의 55% 이하. 대화가 아주 편한 강도.",
+        detail: "심박으로는 LTHR의 68% 미만(최대심박의 약 60% 미만).",
+    },
+    {
+        term: "Z2", category: "파워·심박 존", quizBasis: ZONE_BASIS,
+        short: "[파워 기준] 지구력 구간. FTP의 56~75%. 장거리·기초 체력의 핵심 강도.",
+        detail: "심박으로는 LTHR의 69~83%(최대심박의 약 60~70%). 코로 숨쉬며 대화가 되는 정도.",
+    },
+    {
+        term: "Z3", category: "파워·심박 존", quizBasis: ZONE_BASIS,
+        short: "[파워 기준] 템포 구간. FTP의 76~90%. 대화가 짧게 끊기는 정도.",
+        detail: "심박으로는 LTHR의 84~94%(최대심박의 약 70~80%).",
+    },
+    {
+        term: "Z4", category: "파워·심박 존", quizBasis: ZONE_BASIS,
+        short: "[파워 기준] 역치 구간. FTP의 91~105%. 10~60분 버틸 수 있는 강도.",
+        detail: "심박으로는 LTHR의 95~105%(최대심박의 약 80~90%).",
+    },
+    {
+        term: "Z5", category: "파워·심박 존", quizBasis: ZONE_BASIS,
+        short: "[파워 기준] VO2max 구간. FTP의 106~120%. 3~8분 인터벌에 쓴다.",
+        detail: "심박으로는 LTHR의 106% 이상(최대심박의 약 90% 이상). 인터벌이 짧으면 심박이 다 오르기 전에 끝나기도 한다.",
+    },
+    {
+        term: "Z6", category: "파워·심박 존", quizBasis: ZONE_BASIS,
+        short: "[파워 기준] 무산소 구간. FTP의 121~150%. 30초~2분 고강도.",
+        detail: "심박은 반응이 느려 이 구간을 구분하지 못한다 — 파워로만 본다.",
+    },
+    {
+        term: "Z7", category: "파워·심박 존", quizBasis: ZONE_BASIS,
+        short: "[파워 기준] 신경근 구간. FTP의 150% 이상. 몇 초 짜리 전력 스프린트.",
+        detail: "심박은 반응이 느려 이 구간을 구분하지 못한다 — 파워로만 본다.",
+    },
 
     // ── 훈련 종류 ──
     {

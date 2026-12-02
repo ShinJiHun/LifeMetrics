@@ -123,6 +123,7 @@ export default function GlossaryQuizPage() {
                     </div>
                     {/* 정답이 툴팁으로 새지 않게 문제에는 GlossaryText 를 쓰지 않는다 */}
                     <div className="quiz-term">{entry.term}</div>
+                    {entry.quizBasis && <div className="quiz-basis">📏 {entry.quizBasis}</div>}
                     {hint && (
                         <div className="quiz-hint">
                             {entry.full && <>영문: {entry.full}</>}
