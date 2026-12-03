@@ -30,6 +30,9 @@ public class ActivityAnalyticsDto {
     private List<Interval> intervals;
     private List<StreamPoint> streams;
 
+    // 무릎 부하 (파워·케이던스가 없으면 null)
+    private KneeLoad kneeLoad;
+
     @Data
     @Builder
     public static class ZoneTime {
@@ -71,5 +74,46 @@ public class ActivityAnalyticsDto {
         private Integer cadence;
         private Integer hr;
         private Double altitude;
+    }
+
+    /** 무릎 부하: 파워존별 케이던스 · 사분면 (KneeLoadCalculator) */
+    @Data
+    @Builder
+    public static class KneeLoad {
+        private double crankMm;
+        private boolean crankFromFit;   // false 면 기본값 172.5mm
+        private int refCadence;         // 사분면 기준 케이던스
+        private int lowCadence;         // 이보다 낮으면 저케이던스
+        private int refForceN;          // FTP 를 기준 케이던스로 낼 때의 페달 힘
+        private double refVelocity;     // 기준 케이던스의 페달 속도 (m/s)
+        private int pedalingSec;
+        private int coastingSec;
+        private int avgCadence;
+        private double avgTorqueNm;
+        private double lowCadencePct;
+        private int grindWatts;         // 이 파워 이상 + 저케이던스 = 누르기
+        private int grindSec;
+        private double grindPct;
+        private List<ZoneCadence> byZone;
+        private List<Quadrant> quadrants;
+    }
+
+    @Data
+    @Builder
+    public static class ZoneCadence {
+        private String zone;
+        private String name;
+        private int seconds;
+        private Integer avgCadence;
+        private Double lowCadencePct;
+    }
+
+    @Data
+    @Builder
+    public static class Quadrant {
+        private String quadrant;        // Q1..Q4
+        private String name;
+        private int seconds;
+        private double percent;
     }
 }
