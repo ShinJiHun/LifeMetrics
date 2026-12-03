@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import BikeFitSection from '@/components/bike/BikeFitSection';
+import GearMap from '@/components/bike/GearMap';
 import {
     BarChart,
     Bar,
@@ -20,6 +21,10 @@ interface Bike {
     photoUrl?: string;
     totalDistance?: number;
     totalTime?: number;
+    speeds?: number;
+    chainringOuter?: number;
+    chainringInner?: number;
+    cassetteLabel?: string;
 }
 
 interface GearUsageSummary {
@@ -204,6 +209,15 @@ export default function BikeDetailPage() {
                     </>
                 )}
             </section>
+
+            <GearMap
+                key={bike.id}
+                chainringOuter={bike.chainringOuter}
+                chainringInner={bike.chainringInner}
+                cassetteLabel={bike.cassetteLabel}
+                speeds={bike.speeds}
+                usage={gearUsage}
+            />
         </div>
     );
 }
