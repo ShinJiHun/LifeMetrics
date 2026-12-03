@@ -8,8 +8,11 @@ import com.lifemetrics.backend.dto.ActivityAnalyticsDto.ZoneTime;
 import com.lifemetrics.backend.dto.RiderZoneSettingDto;
 import com.lifemetrics.backend.entity.ActivityCore;
 import com.lifemetrics.backend.entity.ActivityPoint;
+import com.lifemetrics.backend.entity.BikeFit;
+import com.lifemetrics.backend.power.KneeLoadCalculator;
 import com.lifemetrics.backend.repository.ActivityCoreRepository;
 import com.lifemetrics.backend.repository.ActivityPointRepository;
+import com.lifemetrics.backend.repository.BikeFitRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -18,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 라이딩 상세 분석: 파워존/심박존, 파워커브, 인터벌, 그래프용 시계열.
+ * 라이딩 상세 분석: 파워존/심박존, 파워커브, 인터벌, 그래프용 시계열, 무릎 부하(존별 케이던스 · 사분면).
  * <p>
  * 포인트는 대부분 1초 간격이지만 스마트 레코딩/정지 구간이 섞여 있어서,
  * 먼저 "이동 중인 1초 단위 시계열"로 펼친 뒤 계산한다.
@@ -49,6 +52,7 @@ public class ActivityAnalyticsService {
     private final ActivityCoreRepository coreRepository;
     private final ActivityPointRepository pointRepository;
     private final RiderZoneSettingService zoneSettingService;
+    private final BikeFitRepository bikeFitRepository;
 
     public ActivityAnalyticsDto getAnalytics(Long activityId) {
         ActivityCore core = coreRepository.findById(activityId)
@@ -81,6 +85,14 @@ public class ActivityAnalyticsService {
                 .powerCurve(powerCurve(s.power, n))
                 .intervals(intervals(s, ftp));
 
+        if (ftp > 0) {
+            int[] bounds = new int[POWER_ZONE_PCT.length];
+            for (int z = 0; z < bounds.length; z++) bounds[z] = (int) Math.round(ftp * POWER_ZONE_PCT[z] / 100.0);
+            Double crank = crankLengthMm(core);
+            dto.kneeLoad(KneeLoadCalculator.compute(s.power, s.cadence, ftp, bounds, POWER_ZONE_NAMES,
+                    crank != null ? crank : KneeLoadCalculator.DEFAULT_CRANK_MM, crank != null));
+        }
+
         if (np != null && ftp > 0) {
             double intensity = np / ftp;
             dto.normalizedPower((int) Math.round(np))
@@ -89,6 +101,23 @@ public class ActivityAnalyticsService {
                     .variabilityIndex(avg > 0 ? round2(np / avg) : null);
         }
         return dto.build();
+    }
+
+    /**
+     * 라이딩한 자전거의 크랭크 길이: 라이딩 날짜 이전 최신 피팅 값, 그보다 앞선 피팅이 없으면 가장 오래된 피팅 값.
+     * 피팅 기록이 없으면 null.
+     */
+    private Double crankLengthMm(ActivityCore core) {
+        if (core.getBikeId() == null) return null;
+        java.time.LocalDate day = core.getStartTime() != null ? core.getStartTime().toLocalDate() : null;
+        Double oldest = null;
+        for (BikeFit f : bikeFitRepository.findByBikeIdOrderByFitDateDescIdDesc(core.getBikeId())) {
+            Double mm = f.getCrankLengthMm();
+            if (mm == null || mm < 140 || mm > 200) continue;
+            if (day == null || f.getFitDate() == null || !f.getFitDate().isAfter(day)) return mm;
+            oldest = mm;
+        }
+        return oldest;
     }
 
     // ── 1초 단위 이동 시계열 ─────────────────────────────────────────
