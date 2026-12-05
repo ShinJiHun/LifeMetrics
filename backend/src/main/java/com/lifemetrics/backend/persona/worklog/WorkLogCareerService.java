@@ -78,6 +78,10 @@ public class WorkLogCareerService {
     private final ObjectMapper objectMapper;
     private final WorkLogReportService reportService;
     private final String company;
+    /**
+     * career_company.path 에 들어가는 회사 식별 문자열(예: "~/career/tns-soft"). 실제 폴더 경로가 아니다.
+     * 이 값으로 기존 회사 행을 찾으므로(existingCompany) 바꾸면 반영 시 회사가 중복 생성된다.
+     */
     private final String careerPath;
 
     public WorkLogCareerService(@Qualifier("journalDataSource") DataSource dataSource, ClaudeChatClient claude,
