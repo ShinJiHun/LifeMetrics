@@ -1,10 +1,12 @@
 package com.lifemetrics.backend.pension.controller;
 
+import com.lifemetrics.backend.pension.dto.PensionQrDtos;
 import com.lifemetrics.backend.pension.dto.PensionTicketDto;
 import com.lifemetrics.backend.pension.dto.PensionTicketResponse;
 import com.lifemetrics.backend.pension.dto.PensionTicketRowDto;
 import com.lifemetrics.backend.pension.entity.PensionTicketEntity;
 import com.lifemetrics.backend.pension.repository.PensionTicketRepository;
+import com.lifemetrics.backend.pension.service.PensionQrService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
@@ -25,6 +27,28 @@ public class PensionTicketController {
 
     @Autowired
     private PensionTicketRepository pensionTicketRepository;
+
+    @Autowired
+    private PensionQrService pensionQrService;
+
+    /**
+     * 연금복권 용지 QR → 회차·조·번호 미리보기 (저장 안 함). 앱이 확인 시트를 띄우는 데 쓴다.
+     * POST /api/pension/ticket/qr/preview  Body: { qrText }
+     * (POST 라 AdminWriteFilter 가 관리자만 허용 — AI 호출 비용이 드는 요청이라 그대로 둔다)
+     */
+    @PostMapping("/qr/preview")
+    public PensionQrDtos.Preview previewQr(@RequestBody PensionQrDtos.PreviewRequest req) {
+        return pensionQrService.preview(req == null ? null : req.qrText());
+    }
+
+    /**
+     * 미리보기에서 확인한 연금복권 줄을 저장 (source = QR, 같은 회차·조·번호는 중복으로 건너뜀).
+     * POST /api/pension/ticket/qr  Body: { qrText, round, tickets: [{jo, number}] }
+     */
+    @PostMapping("/qr")
+    public PensionTicketResponse registerQr(@RequestBody PensionQrDtos.RegisterRequest req) {
+        return pensionQrService.register(req);
+    }
 
     /**
      * 연금복권 번호 등록 (직접 입력)
